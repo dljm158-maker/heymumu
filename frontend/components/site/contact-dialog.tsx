@@ -38,7 +38,7 @@ function isSent(value: unknown): value is { sent: true } {
   );
 }
 
-function readAsBase64(file: File): Promise<string> {
+export function readAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {

@@ -3,16 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { LayoutGrid, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PAGE_GUTTER } from "@/components/site/page-container";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { useAdminStore } from "@/lib/stores/admin-store";
 
-// 바로가기 아이콘. 새 아이콘은 이 목록 끝에 추가한다.
+// 런처 안의 바로가기 아이콘. 새 아이콘은 이 목록 끝에 추가한다.
 const SHORTCUTS = [
-  { href: "/titanic", label: "타이타닉", image: "/titanic.png", width: 256, height: 197 },
+  { href: "/login", label: "로그인", image: null, width: 0, height: 0 },
+  { href: "/feature", label: "피처 작업", image: "/titanic.png", width: 256, height: 197 },
   { href: "/saju", label: "사주", image: "/saju.svg", width: 144, height: 144 },
 ];
 
@@ -25,6 +29,7 @@ export function SiteHeader() {
   const unlocked = useAdminStore((state) => state.unlocked);
   const lock = useAdminStore((state) => state.lock);
   const loggedIn = pathname === "/admin" && unlocked;
+  const [launcherOpen, setLauncherOpen] = useState(false);
 
   return (
     <header
@@ -55,40 +60,8 @@ export function SiteHeader() {
         </span>
       </div>
 
-      {/* 가운데 열: 위에는 바로가기 아이콘, 아래에는 검색창.
-          아이콘 줄(높이 60px)의 가운데를 왼쪽 로고 덩어리(그림 약 60px + 간격 6px + 글자 20px = 86px)의 가운데(43px)에 맞추려고 13px 내린다. */}
-      <div className="mt-[13px] flex min-w-0 flex-col gap-[18px] max-[480px]:col-span-full max-[480px]:row-start-2 max-[480px]:mt-0">
-        {/* 첫 아이콘의 가운데를 검색창의 돋보기와 "Search" 글자 사이(48px)에 맞춘다. */}
-        <nav
-          aria-label="바로가기"
-          className="flex min-h-[60px] min-w-0 flex-wrap items-center gap-9 pl-[22px] max-[480px]:min-h-0 max-[480px]:gap-3.5 max-[480px]:pl-[21px]"
-        >
-          {SHORTCUTS.map((shortcut) => {
-            const active = pathname === shortcut.href;
-            return (
-              <Link
-                aria-current={active ? "page" : undefined}
-                aria-label={shortcut.label}
-                className={cn(
-                  "grid size-[52px] flex-none place-items-center overflow-hidden rounded-full border-2 border-line bg-white hover:bg-[#ececec] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#0b5cab] dark:bg-[#1e2030] dark:hover:bg-[#353850] max-[480px]:size-10",
-                  active && "bg-[#ececec] dark:bg-[#353850]",
-                )}
-                href={shortcut.href}
-                key={shortcut.href}
-                title={shortcut.label}
-              >
-                <Image
-                  alt=""
-                  className="size-[84%] object-contain mix-blend-multiply dark:mix-blend-screen dark:invert"
-                  height={shortcut.height}
-                  src={shortcut.image}
-                  width={shortcut.width}
-                />
-              </Link>
-            );
-          })}
-        </nav>
-
+      {/* 가운데 열: 검색창. 검색창(높이 56px)의 가운데를 왼쪽 로고 덩어리의 가운데(43px)에 맞추려고 15px 내린다. */}
+      <div className="mt-[15px] flex min-w-0 flex-col gap-[18px] max-[480px]:col-span-full max-[480px]:row-start-2 max-[480px]:mt-0">
         {/* 검색창은 메인 화면(/)에서만 보인다. */}
         {pathname === "/" && (
           <label className="relative block w-full text-[#15161f]">
@@ -111,7 +84,8 @@ export function SiteHeader() {
       </div>
 
       <div className="flex min-h-[60px] items-center justify-end gap-[22px] justify-self-end max-[480px]:min-h-0 max-[480px]:gap-3">
-        {loggedIn ? (
+        {/* 로그인 상태일 때만 Log-out 버튼을 보여 준다. 로그인은 런처에서 들어간다. */}
+        {loggedIn && (
           <Button
             className={loginButtonClass}
             onClick={() => {
@@ -121,11 +95,58 @@ export function SiteHeader() {
           >
             Log-out
           </Button>
-        ) : (
-          <Button className={loginButtonClass} nativeButton={false} render={<Link href="/login" />}>
-            Log-in
-          </Button>
         )}
+        <Popover onOpenChange={setLauncherOpen} open={launcherOpen}>
+          <PopoverTrigger
+            aria-label="런처 열기"
+            className={cn(
+              "grid size-[52px] flex-none place-items-center rounded-full border-2 border-line bg-white hover:bg-[#ececec] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#0b5cab] dark:bg-[#1e2030] dark:hover:bg-[#353850] max-[480px]:size-10",
+              launcherOpen && "bg-[#ececec] dark:bg-[#353850]",
+            )}
+            title="런처"
+          >
+            <LayoutGrid aria-hidden="true" className="size-6 max-[480px]:size-5" />
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="w-auto rounded-2xl p-5 shadow-[0_4px_16px_rgb(0_0_0/12%)]"
+            sideOffset={10}
+          >
+            <ul className="grid grid-cols-3 gap-x-6 gap-y-4">
+              {SHORTCUTS.map((shortcut) => {
+                const active = pathname === shortcut.href;
+                return (
+                  <li key={shortcut.href}>
+                    <Link
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex w-[84px] flex-col items-center gap-2 rounded-xl px-2 py-3 text-[13px] font-semibold hover:bg-muted focus-visible:outline-3 focus-visible:outline-[#0b5cab]",
+                        active && "bg-muted",
+                      )}
+                      href={shortcut.href}
+                      onClick={() => setLauncherOpen(false)}
+                    >
+                      <span className="grid size-11 place-items-center overflow-hidden rounded-full border-2 border-line bg-white dark:bg-[#1e2030]">
+                        {shortcut.image ? (
+                          <Image
+                            alt=""
+                            className="size-[84%] object-contain mix-blend-multiply dark:mix-blend-screen dark:invert"
+                            height={shortcut.height}
+                            src={shortcut.image}
+                            width={shortcut.width}
+                          />
+                        ) : (
+                          <UserRound aria-hidden="true" className="size-6" />
+                        )}
+                      </span>
+                      {shortcut.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </PopoverContent>
+        </Popover>
         <ThemeToggle />
       </div>
     </header>

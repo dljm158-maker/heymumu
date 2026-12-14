@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiUrl } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
+import { FeatureTable } from "@/components/titanic/feature-table";
 
 // ── 백엔드 POST로 전송하는 단계별 통계 ──
 export const STEP_STATS = [
@@ -141,6 +142,8 @@ export function TitanicSummaryBanner() {
           {loadError}
         </p>
       )}
+
+      <FeatureTable />
     </>
   );
 }
