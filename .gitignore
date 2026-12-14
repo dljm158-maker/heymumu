@@ -143,3 +143,5 @@ user-data-dir/
 # 실제 프로젝트에서 사용하는 경로 확인 후 추가
 
 vault/
+
+backend/Launcher/feature/data/
