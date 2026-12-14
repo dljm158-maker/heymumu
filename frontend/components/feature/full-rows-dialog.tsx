@@ -12,7 +12,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { readAsBase64 } from "@/components/site/contact-dialog";
 
 const ROWS_API_URL = apiUrl("/feature/rows");
 
@@ -35,8 +34,8 @@ function isFileRows(value: unknown): value is FileRows {
   );
 }
 
-// 전체 보기: 올린 CSV·엑셀 파일(엑셀은 첫 번째 시트)을 백엔드에 다시 보내 모든 행을 받아 팝업 표로 보여 준다.
-export function FullRowsDialog({ file }: { file: File }) {
+// 전체 보기: 저장소에 저장된 파일(엑셀은 첫 번째 시트)의 모든 행을 파일 이름으로 받아 팝업 표로 보여 준다.
+export function FullRowsDialog({ filename }: { filename: string }) {
   const [data, setData] = useState<FileRows | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,9 +47,8 @@ export function FullRowsDialog({ file }: { file: File }) {
       const response = await fetch(ROWS_API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          file: { filename: file.name, content_base64: await readAsBase64(file) },
-        }),
+        // POST /feature/rows 요청 (백엔드 RowsRequest와 같은 모양)
+        body: JSON.stringify({ filename }),
       });
       const responseBody: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -76,14 +74,14 @@ export function FullRowsDialog({ file }: { file: File }) {
   return (
     <Dialog
       onOpenChange={(open) => {
-        // 처음 열 때만 불러온다. 실패했으면 다시 열 때 다시 시도한다.
-        if (open && !data && !loading) void loadRows();
+        // 같은 이름으로 다시 올리면 내용이 바뀌므로, 열 때마다 저장소에서 새로 불러온다.
+        if (open && !loading) void loadRows();
       }}
     >
       <DialogTrigger render={<Button size="sm" variant="outline" />}>전체 보기</DialogTrigger>
       <DialogContent className="flex h-[85dvh] flex-col gap-3 p-5 sm:max-w-[min(1400px,calc(100%-2rem))]">
         <div className="flex flex-col gap-1 pr-8">
-          <DialogTitle className="text-[16px] font-bold">{file.name}</DialogTitle>
+          <DialogTitle className="text-[16px] font-bold">{filename}</DialogTitle>
           <DialogDescription>
             {data
               ? `전체 ${data.row_count.toLocaleString()}행 · ${data.columns.length}열`

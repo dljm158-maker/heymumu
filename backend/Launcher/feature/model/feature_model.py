@@ -36,8 +36,9 @@ class UploadResult(BaseModel):
 
 # ── 전체 보기 (POST /feature/rows) ──
 
+# 저장소에 저장된 파일 이름으로 모든 행을 요청한다.
 class RowsRequest(BaseModel):
-    file: UploadedFile
+    filename: str = Field(min_length=1, max_length=200)
 
 
 # 파일 하나의 모든 행(엑셀은 첫 번째 시트). rows의 키는 열 이름이다.

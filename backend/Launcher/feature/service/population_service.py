@@ -1,5 +1,5 @@
 # 서울시 자치구별 인구 엑셀(pop_in_seoul*.xls)의 3줄 헤더를 1줄로 정리해
-# 같은 data 폴더에 '{원본 이름}_clean.csv'로 저장한다. 원본 파일은 바꾸지 않는다.
+# 로컬 data 폴더(backend/Launcher/feature/data)에 '{원본 이름}_clean.csv'로 저장한다. 원본 파일은 바꾸지 않는다.
 #
 # 단독 실행 (backend 폴더에서, data 폴더에 있는 파일 이름을 넣는다):
 #   python -m Launcher.feature.service.population_service pop_in_seoul.xls
@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from Launcher.feature.service.feature_service import DATA_DIR, EXCEL_ENGINES
+from Launcher.feature.infra import file_storage
+from Launcher.feature.service.feature_service import EXCEL_ENGINES
 
 # 맨 위 3줄이 헤더다. (예: 인구 / 합계 / 계)
 HEADER_ROWS = 3
@@ -21,7 +22,8 @@ class PopulationService:
 
     def clean_header(self, filename: str) -> Path:
         # data 폴더의 엑셀 파일을 읽어 헤더를 합치고 정리한 CSV의 경로를 돌려준다.
-        source = DATA_DIR / Path(filename).name
+        # 로컬에서 직접 실행하는 정리 도구라 저장소 설정과 상관없이 로컬 data 폴더를 쓴다.
+        source = file_storage.LOCAL_DATA_DIR / Path(filename).name
         engine = EXCEL_ENGINES.get(source.suffix.lower())
         if engine is None:
             raise ValueError(f"'{source.name}'은(는) 엑셀(.xlsx, .xls) 파일이 아닙니다.")

@@ -52,8 +52,6 @@ export function FileUpload() {
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [summaries, setSummaries] = useState<FileSummary[]>([]);
-  // 저장한 파일. 전체 보기에서 백엔드에 다시 보낸다.
-  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
 
   function addFiles(selected: File[]) {
     if (uploading || selected.length === 0) return;
@@ -125,10 +123,6 @@ export function FileUpload() {
         ...responseBody.files,
         ...current.filter((summary) => !savedNames.has(summary.filename)),
       ]);
-      setUploadedFiles((current) => [
-        ...files,
-        ...current.filter((file) => !savedNames.has(file.name)),
-      ]);
     } catch {
       setError("백엔드에 연결할 수 없어 파일을 저장하지 못했습니다.");
     } finally {
@@ -175,7 +169,6 @@ export function FileUpload() {
       )}
 
       {summaries.map((summary) => {
-        const uploadedFile = uploadedFiles.find((file) => file.name === summary.filename);
         return (
           <article
             className="flex flex-col gap-3 rounded-2xl border border-line p-5"
@@ -189,7 +182,7 @@ export function FileUpload() {
                   {summary.row_count.toLocaleString()}행 · {summary.column_count}열 · 저장됨
                 </span>
               </h2>
-              {uploadedFile && <FullRowsDialog file={uploadedFile} />}
+              <FullRowsDialog filename={summary.filename} />
             </div>
             <p className="text-[13px] text-muted-foreground">앞 {summary.preview_rows.length}행 미리보기</p>
             <Table>
