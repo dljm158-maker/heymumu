@@ -1,14 +1,48 @@
 import numpy as np
 import pandas as pd
 
-from titanic.model.titanic_model import (
-    AGE_GROUP_LIMITS,
-    AGE_GROUP_SENIOR,
-    FARE_LOW_MAX,
-    FARE_MIDDLE_MAX,
-    TITLE_CODES,
-)
-from titanic.service.extract_service import TRAIN_CSV_PATH
+from .extract_service import TRAIN_CSV_PATH
+
+# ── 피처 화면 전용 기준표. 학습용 titanic_model.py의 나이 경계·호칭 번호와는 다르다. ──
+
+# 운임 3등분 경계. train.csv 운임을 승객 수가 비슷하도록 셋으로 나눈 값(하 308명, 중 288명, 상 295명)
+FARE_LOW_MAX = 8.6625  # 이 값 이하는 하(3)
+FARE_MIDDLE_MAX = 26.0  # 이 값 이하는 중(2), 넘으면 상(1)
+
+# 나이 5단계 경계. 각 값 "미만"이면 그 단계다. 마지막 경계(60세) 이상은 노년(5)
+AGE_GROUP_LIMITS = [
+    (13, 1),  # 유아기: 13세 미만
+    (20, 2),  # 청소년기: 13세 이상 20세 미만
+    (40, 3),  # 청년: 20세 이상 40세 미만
+    (60, 4),  # 중년: 40세 이상 60세 미만
+]
+AGE_GROUP_SENIOR = 5  # 노년: 60세 이상
+
+# 이름 속 타이틀("성, 타이틀. 이름")을 숫자로 바꾸는 표. 성별 타이틀(1~7) 먼저, 그다음 기타 묶음(8~10)
+TITLE_CODES = {
+    # 성별 타이틀
+    "Mr": 1,  # 성인 남성
+    "Miss": 2,  # 미혼 여성
+    "Mrs": 3,  # 기혼 여성
+    "Master": 4,  # 남자 어린이
+    "Mlle": 5,  # 미혼 여성 (프랑스어)
+    "Mme": 6,  # 기혼 여성 (프랑스어)
+    "Ms": 7,  # 여성
+    # 기타 8: 의사·박사·군인 (train 생존율 42%)
+    "Dr": 8,  # 의사·박사
+    "Major": 8,  # 소령
+    "Col": 8,  # 대령
+    "Capt": 8,  # 선장
+    # 기타 9: 성직자
+    "Rev": 9,  # 목사
+    # 기타 10: 귀족
+    "Don": 10,  # 귀족 남성 (스페인어)
+    "Lady": 10,  # 귀족 여성
+    "Sir": 10,  # 귀족 남성
+    "the Countess": 10,  # 백작 부인
+    "Jonkheer": 10,  # 귀족 남성 (네덜란드어)
+    "Dona": 10,  # 귀족 여성 (스페인어), test.csv에만 있음
+}
 
 # 측정 척도(NOIR). group_label은 화면에 같이 보이는 범주형·수치형 구분이다.
 SCALE_OPTIONS = [
@@ -96,9 +130,9 @@ DERIVED_FEATURE_INFO = [
 # 이상치 후보는 소수가 있는 연속값 열(나이·운임)만 IQR 1.5배 규칙으로 센다.
 OUTLIER_FEATURES = {"Age", "Fare"}
 
-# titanic_model.py 나이 단계 번호(1~5) → 결과 표에 쓰는 이름
+# 나이 단계 번호(1~5) → 결과 표에 쓰는 이름
 AGE_STAGE_NAMES = {1: "Child", 2: "Teen", 3: "YoungAdult", 4: "MiddleAge", 5: "Senior"}
-# titanic_model.py 호칭 묶음 번호(8~10) → 결과 표에 쓰는 이름
+# 호칭 묶음 번호(8~10) → 결과 표에 쓰는 이름
 TITLE_GROUP_NAMES = {8: "Professional", 9: "Clergy", 10: "Noble"}
 QUARTILE_LABELS = ["Q1", "Q2", "Q3", "Q4"]
 PREVIEW_ROW_COUNT = 10
@@ -147,7 +181,7 @@ def age_life_stage(age: float) -> str:
 
 
 def fare_three_tier(fare: float) -> str:
-    # titanic_model.py와 같은 경계. 빈 운임은 가장 싼 등급(Low)으로 본다.
+    # FARE_LOW_MAX·FARE_MIDDLE_MAX 경계를 쓴다. 빈 운임은 가장 싼 등급(Low)으로 본다.
     if pd.isna(fare) or fare <= FARE_LOW_MAX:
         return "Low"
     if fare <= FARE_MIDDLE_MAX:

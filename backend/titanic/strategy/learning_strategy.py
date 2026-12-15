@@ -11,6 +11,9 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 class LearningStrategy(ABC):
     name: str
 
+    def __init__(self, name: str):
+        self.name = name
+
     @abstractmethod
     def create_model(self):
         """Return a new scikit-learn estimator."""

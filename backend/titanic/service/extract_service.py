@@ -6,6 +6,16 @@ TRAIN_CSV_PATH = DATA_DIR / "train.csv"
 TEST_CSV_PATH = DATA_DIR / "test.csv"
 
 
+def read_csv(filename: str) -> list[dict[str, str]]:
+    # data 폴더의 CSV를 읽어 한 줄을 딕셔너리 하나로 만든다. 빈 칸은 빈 문자열("")이다.
+    with open(DATA_DIR / filename, encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def read_train() -> list[dict[str, str]]:
+    return read_csv(TRAIN_CSV_PATH.name)
+
+
 class TitanicService():
     
     def __init__(self):
