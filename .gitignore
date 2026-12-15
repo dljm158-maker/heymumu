@@ -145,3 +145,4 @@ user-data-dir/
 vault/
 
 backend/Launcher/feature/data/
+.vscode/

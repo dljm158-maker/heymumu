@@ -16,7 +16,7 @@ import {
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-// ── 백엔드 응답 구조 (backend/titanic/model/titanic_model.py와 같은 이름) ──
+// ── 백엔드 응답 구조 (backend/titanic/model/processing_model.py와 같은 이름) ──
 type ScaleOption = { value: string; label: string; group_label: string };
 type MethodOption = { value: string; label: string };
 type FeatureProfile = {
@@ -216,7 +216,8 @@ function MethodCell({
 }
 
 // 02 데이터 진단 및 전처리: 피처 사용 여부·처리 방법을 고르고, 파생 피처를 더해 전처리를 적용한다.
-export function FeatureTable() {
+// onApplied: 전처리 적용이 성공했을 때 부르는 함수 (피처 작업 페이지에서 업로드 파일 미리보기를 펼칠 때 쓴다)
+export function FeatureTable({ onApplied }: { onApplied?: () => void } = {}) {
   const [catalog, setCatalog] = useState<FeatureCatalog | null>(null);
   const [loadError, setLoadError] = useState("");
   const [usedFeatures, setUsedFeatures] = useState<Record<string, boolean>>({});
@@ -338,6 +339,7 @@ export function FeatureTable() {
         return;
       }
       setResult(body);
+      onApplied?.();
     } catch {
       setResult(null);
       setApplyError("백엔드에 연결할 수 없어 전처리를 적용하지 못했습니다.");

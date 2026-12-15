@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
-from titanic.model.titanic_model import (
+from titanic.model.processing_model import (
     FeatureCatalog,
     PreprocessRequest,
     PreprocessResult,
@@ -8,7 +8,7 @@ from titanic.model.titanic_model import (
     TitanicSummary,
 )
 from titanic.service.preprocess_service import PreprocessService
-from titanic.service.titanic_service import TitanicService
+from titanic.service.extract_service import TitanicService
 
 router = APIRouter()
 

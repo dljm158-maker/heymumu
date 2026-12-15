@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { readAsBase64 } from "@/components/site/contact-dialog";
 import { FullRowsDialog } from "@/components/feature/full-rows-dialog";
+import { FeatureTable } from "@/components/titanic/feature-table";
 
 const UPLOAD_API_URL = apiUrl("/feature/upload");
 // 백엔드 feature_service.py의 ACCEPTED_EXTENSIONS와 같다. (.xlsx는 openpyxl, .xls는 xlrd로 읽는다)
@@ -52,6 +53,8 @@ export function FileUpload() {
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [summaries, setSummaries] = useState<FileSummary[]>([]);
+  // 전처리 적용을 눌러 성공해야 업로드 파일 미리보기를 보여 준다.
+  const [applied, setApplied] = useState(false);
 
   function addFiles(selected: File[]) {
     if (uploading || selected.length === 0) return;
@@ -123,6 +126,8 @@ export function FileUpload() {
         ...responseBody.files,
         ...current.filter((summary) => !savedNames.has(summary.filename)),
       ]);
+      // 새 파일을 올리면 미리보기를 다시 접고, 전처리 적용을 눌러야 펼친다.
+      setApplied(false);
     } catch {
       setError("백엔드에 연결할 수 없어 파일을 저장하지 못했습니다.");
     } finally {
@@ -168,7 +173,10 @@ export function FileUpload() {
         </p>
       )}
 
-      {summaries.map((summary) => {
+      {/* 파일을 하나라도 올리면 피처·파생 피처 표와 전처리 적용 화면을 보여 준다. (분석 대상은 백엔드의 train.csv) */}
+      {summaries.length > 0 && <FeatureTable onApplied={() => setApplied(true)} />}
+
+      {applied && summaries.map((summary) => {
         return (
           <article
             className="flex flex-col gap-3 rounded-2xl border border-line p-5"

@@ -1,14 +1,14 @@
 import numpy as np
 import pandas as pd
 
-from titanic.model.passenger import (
+from titanic.model.titanic_model import (
     AGE_GROUP_LIMITS,
     AGE_GROUP_SENIOR,
     FARE_LOW_MAX,
     FARE_MIDDLE_MAX,
     TITLE_CODES,
 )
-from titanic.service.titanic_service import TRAIN_CSV_PATH
+from titanic.service.extract_service import TRAIN_CSV_PATH
 
 # 측정 척도(NOIR). group_label은 화면에 같이 보이는 범주형·수치형 구분이다.
 SCALE_OPTIONS = [
@@ -96,9 +96,9 @@ DERIVED_FEATURE_INFO = [
 # 이상치 후보는 소수가 있는 연속값 열(나이·운임)만 IQR 1.5배 규칙으로 센다.
 OUTLIER_FEATURES = {"Age", "Fare"}
 
-# passenger.py 나이 단계 번호(1~5) → 결과 표에 쓰는 이름
+# titanic_model.py 나이 단계 번호(1~5) → 결과 표에 쓰는 이름
 AGE_STAGE_NAMES = {1: "Child", 2: "Teen", 3: "YoungAdult", 4: "MiddleAge", 5: "Senior"}
-# passenger.py 호칭 묶음 번호(8~10) → 결과 표에 쓰는 이름
+# titanic_model.py 호칭 묶음 번호(8~10) → 결과 표에 쓰는 이름
 TITLE_GROUP_NAMES = {8: "Professional", 9: "Clergy", 10: "Noble"}
 QUARTILE_LABELS = ["Q1", "Q2", "Q3", "Q4"]
 PREVIEW_ROW_COUNT = 10
@@ -147,7 +147,7 @@ def age_life_stage(age: float) -> str:
 
 
 def fare_three_tier(fare: float) -> str:
-    # passenger.py와 같은 경계. 빈 운임은 가장 싼 등급(Low)으로 본다.
+    # titanic_model.py와 같은 경계. 빈 운임은 가장 싼 등급(Low)으로 본다.
     if pd.isna(fare) or fare <= FARE_LOW_MAX:
         return "Low"
     if fare <= FARE_MIDDLE_MAX:

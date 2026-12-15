@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from main import app
-from titanic.service.titanic_service import TitanicService
+from titanic.service.extract_service import TitanicService
 
 client = TestClient(app)
 
