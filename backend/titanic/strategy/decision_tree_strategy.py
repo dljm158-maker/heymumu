@@ -1,9 +1,11 @@
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from sklearn.tree import DecisionTreeClassifier
+
+from titanic.strategy.learning_strategy import LearningStrategy
 
 
 class DecisionTreeStrategy(LearningStrategy):
-    
-    def __init__(self):
-        pass
-    
+    name = "DecisionTree"
+
+    def create_model(self):
+        return DecisionTreeClassifier(random_state=42)

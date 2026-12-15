@@ -1,9 +1,11 @@
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from sklearn.svm import SVC
+
+from titanic.strategy.learning_strategy import LearningStrategy
 
 
-class Svmstrategy(LearningStrategy):
-    
-    def __init__(self):
-        pass
-    
+class SVMStrategy(LearningStrategy):
+    name = "SVM"
+
+    def create_model(self):
+        return SVC(kernel="rbf")

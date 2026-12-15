@@ -1,9 +1,11 @@
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from xgboost import XGBClassifier
+
+from titanic.strategy.learning_strategy import LearningStrategy
 
 
 class XgboostStrategy(LearningStrategy):
-    
-    def __init__(self):
-        pass
-    
+    name = "Xgboost"
+
+    def create_model(self):
+        return XGBClassifier(n_estimators=100, random_state=42)

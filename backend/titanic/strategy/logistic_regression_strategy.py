@@ -1,9 +1,11 @@
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from sklearn.linear_model import LogisticRegression
+
+from titanic.strategy.learning_strategy import LearningStrategy
 
 
 class LogisticRegressionStrategy(LearningStrategy):
-    
-    def __init__(self):
-        pass
-    
+    name = "LogisticRegression"
+
+    def create_model(self):
+        return LogisticRegression(max_iter=1000, random_state=42)

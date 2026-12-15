@@ -9,11 +9,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 
 class LearningStrategy(ABC):
-    
-    def __init__(self, name: str):
-        self.name = name
-    
-        name: str
+    name: str
 
     @abstractmethod
     def create_model(self):
