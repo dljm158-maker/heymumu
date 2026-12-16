@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 import csv
 
@@ -139,5 +140,17 @@ class TitanicService:
     def _require_preprocessed(self) -> None:
         if self.train is None or self.test is None or self.label is None:
             raise RuntimeError("preprocess()를 먼저 실행하세요.")
-        
-        
+
+
+@lru_cache(maxsize=1)
+def get_model_scores() -> dict:
+    """Score every strategy once per server process and reuse the result."""
+    service = TitanicService()
+    service.preprocess()
+    ranked = sorted(service.learning().items(), key=lambda item: item[1], reverse=True)
+    return {
+        "models": [
+            {"model_name": name, "accuracy_rate": round(score * 100, 1)}
+            for name, score in ranked
+        ]
+    }

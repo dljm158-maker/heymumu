@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -23,6 +25,28 @@ class TitanicSummary(BaseModel):
     test_count: int
     survivor_count: int
     survival_rate: float
+
+
+# 알고리즘 하나의 점수 (GET /titanic/models)
+class ModelScore(BaseModel):
+    model_name: str
+    accuracy_rate: float  # 교차검증 정확도, 퍼센트(%)
+
+
+class ModelScoreList(BaseModel):
+    models: list[ModelScore]  # 정확도가 높은 순서
+
+
+# 생존 예측 요청과 결과 (POST /predict)
+class SurvivalRequest(BaseModel):
+    sex: Literal["female", "male"]
+    age: float = Field(ge=0, le=120)
+    pclass: Literal[1, 2, 3]
+
+
+class SurvivalPrediction(BaseModel):
+    survived: bool
+    model_name: str  # 예측에 쓴 알고리즘
 
 
 # ── 피처 엔지니어링 (GET /titanic/features, POST /titanic/preprocess) ──

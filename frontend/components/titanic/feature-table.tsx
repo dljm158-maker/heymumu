@@ -350,7 +350,7 @@ export function FeatureTable({ onApplied }: { onApplied?: () => void } = {}) {
 
   return (
     <section aria-labelledby="preprocess-title" className="mt-2 border-t border-[#e2e2e2] pt-7 dark:border-[#353850]">
-      <h2 className="text-[20px] font-[750]" id="preprocess-title">
+      <h2 className="scroll-mt-[142px] text-[20px] font-[750]" id="preprocess-title">
         02 데이터 진단 및 전처리
       </h2>
       <p className={`mt-1.5 text-[13px] leading-relaxed ${mutedTextClass}`}>
@@ -579,8 +579,8 @@ export function FeatureTable({ onApplied }: { onApplied?: () => void } = {}) {
 
       {result && (
         <section aria-labelledby="preprocess-result-title" className="mt-6">
-          <h3 className="text-[16px] font-[750]" id="preprocess-result-title">
-            전처리 결과
+          <h3 className="scroll-mt-[142px] text-[16px] font-[750]" id="preprocess-result-title">
+            03 전처리 결과
           </h3>
           <p className={`mt-1 mb-2.5 text-[13px] ${mutedTextClass}`}>
             {result.row_count}행 × {result.column_count}열 · 삭제된 행 {result.dropped_row_count}개 · 앞{" "}

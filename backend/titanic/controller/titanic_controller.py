@@ -2,9 +2,12 @@ from fastapi import APIRouter, HTTPException
 
 from ..model.processing_model import (
     FeatureCatalog,
+    ModelScoreList,
     PreprocessRequest,
     PreprocessResult,
     StepStatsPayload,
+    SurvivalPrediction,
+    SurvivalRequest,
     TitanicSummary,
 )
 from ..service.preprocess_service import PreprocessService
@@ -58,6 +61,22 @@ def apply_preprocessing(payload: PreprocessRequest) -> PreprocessResult:
     return PreprocessResult(**result)
 
 
+# 알고리즘별 교차검증 정확도. 첫 요청 때만 계산하고, 그 뒤에는 저장해 둔 결과를 돌려준다.
+@router.get("/titanic/models")
+def get_models() -> ModelScoreList:
+    # 학습 라이브러리(xgboost 등)는 무거워서 서버 시작 때가 아니라 이 주소를 처음 부를 때 불러온다.
+    from ..service.titanic_service import get_model_scores
+
+    try:
+        scores = get_model_scores()
+    except OSError:
+        raise HTTPException(
+            status_code=500,
+            detail="타이타닉 데이터(train.csv, test.csv)를 읽지 못했습니다.",
+        )
+    return ModelScoreList(**scores)
+
+
 # 아래 3개 주소는 수업 진도에 맞춰 만든 뼈대다. 돌려줄 내용은 아직 정하지 않았다.
 @router.get("/titanic/train")
 def get_train_passengers():
@@ -82,3 +101,19 @@ async def receive_step_stats(payload: StepStatsPayload):
         "received": len(payload.step_stats),
         "step_stats": payload.step_stats,
     }
+
+
+# 생존 예측: 성별·나이·객실 등급을 받아 교차검증 1위 알고리즘이 예측한 결과를 돌려준다.
+@router.post("/predict")
+def predict(payload: SurvivalRequest) -> SurvivalPrediction:
+    # 학습 라이브러리는 무거워서 이 주소를 처음 부를 때 불러온다.
+    from ..service.predict_service import PredictService
+
+    try:
+        prediction = PredictService().predict(payload.sex, payload.age, payload.pclass)
+    except OSError:
+        raise HTTPException(
+            status_code=500,
+            detail="타이타닉 데이터(train.csv, test.csv)를 읽지 못했습니다.",
+        )
+    return SurvivalPrediction(**prediction)
