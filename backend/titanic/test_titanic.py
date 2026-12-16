@@ -1,7 +1,9 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from main import app
 from titanic.service.extract_service import TitanicService
+from titanic.service.titanic_service import TitanicService as LearningService
 
 client = TestClient(app)
 
@@ -102,3 +104,60 @@ def test_rejects_missing_field():
         "/titanic", json={"step_stats": [{"step": "1", "label": "x"}]}
     )
     assert response.status_code == 422
+
+
+# ── 학습 흐름: 전처리 → 점수화(learning) → 후처리(postprocessing). submit은 다루지 않는다. ──
+
+STRATEGY_NAMES = ["DecisionTree", "RandomForest", "LogisticRegression",
+                  "NaiveBayes", "KNN", "SVM", "Xgboost"]
+
+
+@pytest.fixture
+def learning_service():
+    service = LearningService()
+    service.preprocess()
+    return service
+
+
+def test_preprocess_encodes_train_and_test(learning_service):
+    assert learning_service.train.shape == (891, 6)
+    assert learning_service.test.shape == (418, 6)
+    assert len(learning_service.label) == 891
+    assert not learning_service.train.isna().any().any()
+    assert not learning_service.test.isna().any().any()
+
+
+def test_scores_all_strategies(learning_service):
+    scores = learning_service.learning()
+    for name, score in sorted(scores.items(), key=lambda item: item[1], reverse=True):
+        print(f"{name}: {score:.4f}")  # pytest -s 로 점수표를 볼 수 있다.
+
+    # 전원 사망으로 찍었을 때의 정확도(약 0.616)보다는 높아야 학습한 의미가 있다.
+    baseline = float((learning_service.label == 0).mean())
+    assert list(scores) == STRATEGY_NAMES
+    assert all(baseline < score <= 1 for score in scores.values())
+
+
+def test_scores_only_selected_strategy(learning_service):
+    learning_service.modeling(learning_service.strategies[0])
+    assert list(learning_service.learning()) == ["DecisionTree"]
+
+
+@pytest.mark.parametrize("strategy_name", STRATEGY_NAMES)
+def test_postprocessing_predicts_every_test_passenger(learning_service, strategy_name):
+    strategy = next(s for s in learning_service.strategies if s.name == strategy_name)
+    learning_service.modeling(strategy)
+    predictions = learning_service.postprocessing()
+    assert len(predictions) == 418
+    assert set(predictions) == {0, 1}
+    assert learning_service.predictions == predictions
+
+
+def test_learning_requires_preprocess():
+    with pytest.raises(RuntimeError):
+        LearningService().learning()
+
+
+def test_postprocessing_requires_selected_strategy(learning_service):
+    with pytest.raises(RuntimeError):
+        learning_service.postprocessing()

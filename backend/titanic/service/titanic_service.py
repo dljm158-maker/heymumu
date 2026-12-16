@@ -11,8 +11,9 @@ from ..strategy.decision_tree_strategy import DecisionTreeStrategy
 from ..strategy.random_forest_strategy import RandomForestStrategy
 from ..strategy.logistic_regression_strategy import LogisticRegressionStrategy
 from ..strategy.naive_bayes_strategy import NaiveBayesStrategy
+from ..strategy.knn_strategy import KNNStrategy
 from ..strategy.svm_strategy import SVMStrategy
-from ..strategy.xgboost_strategy import XGBoostStrategy
+from ..strategy.xgboost_strategy import XgboostStrategy
 
 
 class TitanicService:
@@ -37,8 +38,9 @@ class TitanicService:
             RandomForestStrategy(),
             LogisticRegressionStrategy(),
             NaiveBayesStrategy(),
+            KNNStrategy(),
             SVMStrategy(),
-            XGBoostStrategy(),
+            XgboostStrategy(),
         ]
 
     @staticmethod
@@ -79,7 +81,7 @@ class TitanicService:
     def learning(
         self, strategy: LearningStrategy | None = None
     ) -> dict[str, float]:
-        """Evaluate one strategy, or all six if none has been selected."""
+        """Evaluate one strategy, or all seven if none has been selected."""
         self._require_preprocessed()
 
         selected = strategy if strategy is not None else self.strategy
