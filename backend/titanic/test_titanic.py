@@ -161,3 +161,33 @@ def test_learning_requires_preprocess():
 def test_postprocessing_requires_selected_strategy(learning_service):
     with pytest.raises(RuntimeError):
         learning_service.postprocessing()
+
+
+# ── 화면에서 쓰는 주소: 알고리즘별 정확도(GET /titanic/models)와 생존 예측(POST /predict) ──
+
+
+class TestTitanic:
+
+    def test_gets_model_scores_in_descending_order(self):
+        response = client.get("/titanic/models")
+        assert response.status_code == 200
+        models = response.json()["models"]
+        assert sorted(model["model_name"] for model in models) == sorted(STRATEGY_NAMES)
+        rates = [model["accuracy_rate"] for model in models]
+        assert rates == sorted(rates, reverse=True)
+        assert all(0 < rate <= 100 for rate in rates)
+
+    def test_predicts_survival_with_best_model(self):
+        best_name = client.get("/titanic/models").json()["models"][0]["model_name"]
+        for sex, age, pclass, survived in [("female", 25, 1, True), ("male", 30, 3, False)]:
+            response = client.post("/predict", json={"sex": sex, "age": age, "pclass": pclass})
+            assert response.status_code == 200
+            assert response.json() == {"survived": survived, "model_name": best_name}
+
+    @pytest.mark.parametrize("changed", [{"sex": "unknown"}, {"age": -1}, {"age": 121}, {"pclass": 4}])
+    def test_rejects_invalid_prediction_input(self, changed):
+        payload = {"sex": "female", "age": 25, "pclass": 1, **changed}
+        assert client.post("/predict", json=payload).status_code == 422
+
+    def test_rejects_missing_prediction_input(self):
+        assert client.post("/predict", json={"sex": "female", "age": 25}).status_code == 422
