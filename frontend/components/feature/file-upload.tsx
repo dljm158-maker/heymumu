@@ -14,10 +14,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { readAsBase64 } from "@/components/site/contact-dialog";
-import { FullRowsDialog } from "@/components/feature/full-rows-dialog";
-import { FeatureTable } from "@/components/titanic/feature-table";
 
 const UPLOAD_API_URL = apiUrl("/feature/upload");
+const ROWS_API_URL = apiUrl("/feature/rows");
 // 백엔드 feature_service.py의 ACCEPTED_EXTENSIONS와 같다. (.xlsx는 openpyxl, .xls는 xlrd로 읽는다)
 const ACCEPTED_EXTENSIONS = [".csv", ".xlsx", ".xls"];
 // 백엔드 feature_model.py의 UPLOAD_MAX_FILES, feature_service.py의 UPLOAD_MAX_FILE_BYTES와 같다.
@@ -37,13 +36,66 @@ type UploadResult = {
   files: FileSummary[];
 };
 
+type FileRows = {
+  filename: string;
+  row_count: number;
+  columns: string[];
+  rows: Record<string, string | null>[];
+};
+
+type UploadedFile = FileSummary & {
+  rows: Record<string, string | null>[];
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
+}
+
+function isFileSummary(value: unknown): value is FileSummary {
+  return (
+    isRecord(value) &&
+    typeof value.filename === "string" &&
+    typeof value.row_count === "number" &&
+    typeof value.column_count === "number" &&
+    isStringArray(value.columns) &&
+    Array.isArray(value.preview_rows)
+  );
+}
+
 function isUploadResult(value: unknown): value is UploadResult {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "files" in value &&
-    Array.isArray(value.files)
+    isRecord(value) &&
+    Array.isArray(value.files) &&
+    value.files.every(isFileSummary)
   );
+}
+
+function isFileRows(value: unknown): value is FileRows {
+  if (
+    !isRecord(value) ||
+    typeof value.filename !== "string" ||
+    typeof value.row_count !== "number" ||
+    !isStringArray(value.columns) ||
+    !Array.isArray(value.rows)
+  ) {
+    return false;
+  }
+  const columns = value.columns;
+  return value.rows.every(
+    (row: unknown) =>
+      isRecord(row) &&
+      columns.every((column) => row[column] === null || typeof row[column] === "string"),
+  );
+}
+
+// 값이 모두 숫자인 열은 자릿수를 비교하기 쉽게 오른쪽으로 맞춘다.
+function isNumericColumn(rows: FileRows["rows"], column: string): boolean {
+  const values = rows.map((row) => row[column]).filter((value) => value !== null);
+  return values.length > 0 && values.every((value) => /^-?\d+(\.\d+)?$/.test(value));
 }
 
 // 파일 업로드: CSV·엑셀 파일을 끌어다 놓거나 고르면 바로 백엔드로 보내
@@ -52,9 +104,7 @@ export function FileUpload() {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [summaries, setSummaries] = useState<FileSummary[]>([]);
-  // 전처리 적용을 눌러 성공해야 업로드 파일 미리보기를 보여 준다.
-  const [applied, setApplied] = useState(false);
+  const [summaries, setSummaries] = useState<UploadedFile[]>([]);
 
   function addFiles(selected: File[]) {
     if (uploading || selected.length === 0) return;
@@ -93,6 +143,7 @@ export function FileUpload() {
   async function upload(files: File[]) {
     setUploading(true);
     setError(null);
+    let uploadSucceeded = false;
     try {
       const body = {
         files: await Promise.all(
@@ -120,23 +171,55 @@ export function FileUpload() {
         setError("백엔드에서 올바르지 않은 응답을 받았습니다.");
         return;
       }
+      uploadSucceeded = true;
+      const uploadedFiles = await Promise.all(
+        responseBody.files.map(async (summary): Promise<UploadedFile> => {
+          const rowsResponse = await fetch(ROWS_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: summary.filename }),
+          });
+          const rowsBody: unknown = await rowsResponse.json().catch(() => null);
+          if (!rowsResponse.ok) {
+            throw new Error(
+              hasErrorDetail(rowsBody)
+                ? rowsBody.detail
+                : `전체 행을 불러오지 못했습니다. (HTTP ${rowsResponse.status})`,
+            );
+          }
+          if (
+            !isFileRows(rowsBody) ||
+            rowsBody.filename !== summary.filename ||
+            rowsBody.row_count !== summary.row_count ||
+            rowsBody.columns.length !== summary.columns.length ||
+            rowsBody.columns.some((column, index) => column !== summary.columns[index])
+          ) {
+            throw new Error("백엔드에서 올바른 전체 행 응답을 받지 못했습니다.");
+          }
+          return { ...summary, rows: rowsBody.rows };
+        }),
+      );
       // 이번에 저장한 파일을 위에 두고, 같은 이름의 예전 결과는 바꾼다.
-      const savedNames = new Set(responseBody.files.map((summary) => summary.filename));
+      const savedNames = new Set(uploadedFiles.map((summary) => summary.filename));
       setSummaries((current) => [
-        ...responseBody.files,
+        ...uploadedFiles,
         ...current.filter((summary) => !savedNames.has(summary.filename)),
       ]);
-      // 새 파일을 올리면 미리보기를 다시 접고, 전처리 적용을 눌러야 펼친다.
-      setApplied(false);
-    } catch {
-      setError("백엔드에 연결할 수 없어 파일을 저장하지 못했습니다.");
+    } catch (caughtError) {
+      const detail =
+        caughtError instanceof Error ? ` ${caughtError.message}` : "";
+      setError(
+        uploadSucceeded
+          ? `파일은 저장됐지만 전체 행을 불러오지 못했습니다.${detail}`
+          : "백엔드에 연결할 수 없어 파일을 저장하지 못했습니다.",
+      );
     } finally {
       setUploading(false);
     }
   }
 
   return (
-    <section aria-label="파일 업로드" className="flex flex-col gap-4">
+    <section aria-label="파일 업로드" className="flex scroll-mt-[142px] flex-col gap-4" id="file-upload">
       <label
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line px-6 py-14 text-center hover:bg-muted focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-[#0b5cab]",
@@ -152,7 +235,7 @@ export function FileUpload() {
       >
         <Upload aria-hidden="true" className="size-10 text-muted-foreground" />
         <span className="text-[16px] font-semibold">
-          {uploading ? "저장 중..." : "파일을 여기로 끌어다 놓거나 클릭해서 고르세요"}
+          {uploading ? "파일과 전체 데이터를 불러오는 중..." : "파일을 여기로 끌어다 놓거나 클릭해서 고르세요"}
         </span>
         <span className="text-[13px] text-muted-foreground">
           CSV·엑셀(.csv, .xlsx, .xls) 파일, 한 번에 최대 {MAX_FILES}개, 파일당 10MB 이하 · 놓는 즉시 저장됩니다
@@ -173,49 +256,59 @@ export function FileUpload() {
         </p>
       )}
 
-      {/* 파일을 하나라도 올리면 피처·파생 피처 표와 전처리 적용 화면을 보여 준다. (분석 대상은 백엔드의 train.csv) */}
-      {summaries.length > 0 && <FeatureTable onApplied={() => setApplied(true)} />}
-
-      {applied && summaries.map((summary) => {
+      {summaries.map((summary) => {
+        const numericColumns = new Set(
+          summary.columns.filter((column) => isNumericColumn(summary.rows, column)),
+        );
         return (
           <article
             className="flex flex-col gap-3 rounded-2xl border border-line p-5"
             key={summary.filename}
           >
-            {/* 제목 줄: 왼쪽은 파일 이름·행·열 수, 오른쪽 위는 전체 보기 버튼 */}
+            {/* 파일 이름과 전체 행·열 수 */}
             <div className="flex items-start justify-between gap-3">
               <h2 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-[16px] font-bold">{summary.filename}</span>
                 <span className="text-[13px] text-muted-foreground">
-                  {summary.row_count.toLocaleString()}행 · {summary.column_count}열 · 저장됨
+                  전체 {summary.row_count.toLocaleString()}행 · {summary.column_count}열 · 저장됨
                 </span>
               </h2>
-              <FullRowsDialog filename={summary.filename} />
             </div>
-            <p className="text-[13px] text-muted-foreground">앞 {summary.preview_rows.length}행 미리보기</p>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {summary.columns.map((column) => (
-                    <TableHead key={column}>{column}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {summary.preview_rows.map((row, index) => (
-                  <TableRow key={index}>
+            {/* 표 안에서만 스크롤하고, 열 이름은 위에 고정한다. */}
+            <div className="overflow-hidden rounded-xl border border-border [&>[data-slot=table-container]]:max-h-[480px] [&>[data-slot=table-container]]:overflow-auto">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-muted">
+                  <TableRow>
                     {summary.columns.map((column) => (
-                      <TableCell
-                        className={cn(row[column] === null && "text-muted-foreground")}
+                      <TableHead
+                        className={cn("px-4 font-semibold", numericColumns.has(column) && "text-right")}
                         key={column}
                       >
-                        {row[column] ?? "(비어 있음)"}
-                      </TableCell>
+                        {column}
+                      </TableHead>
                     ))}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {summary.rows.map((row, index) => (
+                    <TableRow key={index}>
+                      {summary.columns.map((column) => (
+                        <TableCell
+                          className={cn(
+                            "px-4",
+                            numericColumns.has(column) && "text-right tabular-nums",
+                            row[column] === null && "text-muted-foreground",
+                          )}
+                          key={column}
+                        >
+                          {row[column] ?? "-"}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </article>
         );
       })}

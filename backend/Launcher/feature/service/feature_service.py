@@ -110,7 +110,19 @@ class UploadService:
     def _read_csv(self, filename: str, content: bytes) -> pd.DataFrame:
         for encoding in CSV_ENCODINGS:
             try:
-                return pd.read_csv(io.BytesIO(content), encoding=encoding)
+                # 숫자도 글자로 읽어 파일에 적힌 모양(예: 935, 007)을 그대로 보여 준다.
+                data_frame = pd.read_csv(io.BytesIO(content), encoding=encoding, dtype=str)
+                extra_rows = self._count_extra_header_rows(data_frame)
+                if extra_rows == 0:
+                    return data_frame
+                return self._merge_header(
+                    pd.read_csv(
+                        io.BytesIO(content),
+                        encoding=encoding,
+                        dtype=str,
+                        header=list(range(extra_rows + 1)),
+                    )
+                )
             except UnicodeDecodeError:
                 continue
             except (pd.errors.EmptyDataError, pd.errors.ParserError) as error:
@@ -120,7 +132,23 @@ class UploadService:
     def _read_excel(self, filename: str, content: bytes, engine: str) -> pd.DataFrame:
         # 첫 번째 시트만 읽는다. 파일은 시트 전체가 원본 그대로 저장된다.
         try:
-            return pd.read_excel(io.BytesIO(content), sheet_name=0, engine=engine)
+            raw = pd.read_excel(io.BytesIO(content), sheet_name=0, header=None, engine=engine)
+            header_row = self._find_header_row(raw)
+            # dtype=object: 빈칸이 있는 열도 숫자 모양(예: 935)을 그대로 둔다.
+            data_frame = pd.read_excel(
+                io.BytesIO(content), sheet_name=0, header=header_row, engine=engine, dtype=object
+            )
+            extra_rows = self._count_extra_header_rows(data_frame)
+            if extra_rows > 0:
+                data_frame = self._merge_header(
+                    pd.read_excel(
+                        io.BytesIO(content),
+                        sheet_name=0,
+                        header=list(range(header_row, header_row + extra_rows + 1)),
+                        engine=engine,
+                        dtype=object,
+                    )
+                )
         except (
             ValueError,
             KeyError,
@@ -129,3 +157,61 @@ class UploadService:
             xlrd.XLRDError,
         ) as error:
             raise ValueError(f"'{filename}'은(는) 올바른 엑셀 파일이 아닙니다.") from error
+
+        # 표 왼쪽 여백처럼 이름도 값도 없는 열은 뺀다.
+        blank_columns = [
+            column
+            for column in data_frame.columns
+            if str(column).startswith("Unnamed:") and data_frame[column].isna().all()
+        ]
+        return self._drop_footnotes(data_frame.drop(columns=blank_columns))
+
+    def _drop_footnotes(self, data_frame: pd.DataFrame) -> pd.DataFrame:
+        # 표 맨 아래에 붙은 빈 줄과 '※ 참고' 설명 줄은 데이터가 아니므로 뺀다.
+        # 한 칸만 채워지고 ※로 시작하는 줄만 빼서, 실제 데이터는 지우지 않는다.
+        row_count = len(data_frame)
+        while row_count > 0:
+            filled = data_frame.iloc[row_count - 1].dropna()
+            is_footnote = len(filled) == 1 and str(filled.iloc[0]).strip().startswith("※")
+            if len(filled) > 0 and not is_footnote:
+                break
+            row_count -= 1
+        return data_frame.iloc[:row_count]
+
+    def _count_extra_header_rows(self, data_frame: pd.DataFrame) -> int:
+        # 공공데이터 표는 열 이름이 여러 줄이고, 첫 칸(예: 범죄별(1))이 줄마다 반복된다.
+        # 열 이름 바로 아래에 첫 칸이 열 이름과 같은 줄이 몇 개 이어지는지 센다.
+        if data_frame.columns.empty:
+            return 0
+        count = 0
+        for value in data_frame.iloc[:, 0]:
+            if value != data_frame.columns[0]:
+                break
+            count += 1
+        return count
+
+    def _merge_header(self, data_frame: pd.DataFrame) -> pd.DataFrame:
+        # 여러 줄의 열 이름을 위에서부터 "_"로 잇는다. 바로 위와 같은 글자와 빈칸은 뺀다.
+        # (예: 2025 / 계 / 단독주택 → 2025_계_단독주택)
+        names: list[str] = []
+        for levels in data_frame.columns:
+            parts: list[str] = []
+            for level in levels:
+                text = str(level).strip()
+                if not text.startswith("Unnamed:") and (not parts or parts[-1] != text):
+                    parts.append(text)
+            base_name = "_".join(parts)
+            # 이름이 겹치면 값이 덮어써지지 않도록 번호를 붙인다.
+            name, number = base_name, 1
+            while name in names:
+                name = f"{base_name}.{number}"
+                number += 1
+            names.append(name)
+        data_frame.columns = names
+        return data_frame
+
+    def _find_header_row(self, raw: pd.DataFrame) -> int:
+        # 표 위에 있는 문서 제목·단위 줄은 한 칸만 채워져 있다. 두 칸 이상 채워진 첫 줄을 열 이름으로 쓴다.
+        # 그런 줄이 없으면(열이 하나뿐인 표) 첫 줄을 그대로 쓴다.
+        filled_counts = raw.notna().sum(axis=1).tolist()
+        return next((index for index, count in enumerate(filled_counts) if count >= 2), 0)

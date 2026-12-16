@@ -33,8 +33,8 @@ def test_summarizes_uploaded_csv():
     assert summary["column_count"] == 2
     assert summary["columns"] == ["name", "age"]
     assert len(summary["preview_rows"]) == 5
-    # 'age' 열에 빈 값이 있어 pandas가 실수로 읽으므로 0은 "0.0"이 된다.
-    assert summary["preview_rows"][0] == {"name": "p0", "age": "0.0"}
+    # 'age' 열에 빈 값이 있어도 파일에 적힌 그대로 "0"을 보여 준다.
+    assert summary["preview_rows"][0] == {"name": "p0", "age": "0"}
 
 
 def test_reads_korean_cp949_csv():
@@ -170,6 +170,93 @@ def test_returns_all_rows_of_xlsx():
     response = client.post("/feature/rows", json={"filename": "seoul_all.xlsx"})
     assert response.status_code == 200
     assert len(response.json()["rows"]) == 2
+
+
+def test_skips_title_rows_above_excel_header():
+    import io
+
+    import pandas as pd
+
+    # 공공데이터 엑셀처럼 왼쪽에 빈 열이 있고, 표 위에 제목과 단위 줄이 있다.
+    raw = pd.DataFrame(
+        [
+            [None, "CCTV 설치현황", None],
+            [None, "(단위 : 대)", None],
+            [None, "구분", "2015년"],
+            [None, "종로구", 935],
+            [None, "중구", 363],
+        ]
+    )
+    buffer = io.BytesIO()
+    raw.to_excel(buffer, index=False, header=False)
+    response = client.post(
+        "/feature/upload",
+        json={"files": [{"filename": "titled.xlsx", "content_base64": encode_bytes(buffer.getvalue())}]},
+    )
+    assert response.status_code == 200
+    summary = response.json()["files"][0]
+    assert summary["columns"] == ["구분", "2015년"]
+    assert summary["row_count"] == 2
+    assert summary["preview_rows"][0] == {"구분": "종로구", "2015년": "935"}
+
+
+def test_drops_footnotes_below_excel_table():
+    import io
+
+    import pandas as pd
+
+    # 표 아래의 빈 줄과 ※ 설명 줄만 빼고, 값이 하나뿐인 데이터 줄은 남긴다.
+    raw = pd.DataFrame(
+        [
+            ["순번", "구분", "2015년"],
+            [None, "계", 935],
+            [1, "종로구", 935],
+            [2, None, None],
+            [None, None, None],
+            ["※ 참고 : 연도별 누적", None, None],
+            ["※ 미연계 수량 제외", None, None],
+        ]
+    )
+    buffer = io.BytesIO()
+    raw.to_excel(buffer, index=False, header=False)
+    body = {"files": [{"filename": "noted.xlsx", "content_base64": encode_bytes(buffer.getvalue())}]}
+    summary = client.post("/feature/upload", json=body).json()["files"][0]
+    assert summary["row_count"] == 3
+    rows = client.post("/feature/rows", json={"filename": "noted.xlsx"}).json()["rows"]
+    assert [row["순번"] for row in rows] == [None, "1", "2"]
+
+
+def test_merges_repeated_header_rows():
+    import io
+
+    import pandas as pd
+
+    # 공공데이터처럼 열 이름이 세 줄이고 첫 칸이 줄마다 반복된다.
+    rows = [
+        ["범죄별", "2025", "2025"],
+        ["범죄별", "계", "계"],
+        ["범죄별", "소계", "단독주택"],
+        ["살인", 123, None],
+        ["강도", 87, 4],
+    ]
+    csv_text = "\n".join(",".join("" if v is None else str(v) for v in row) for row in rows)
+    buffer = io.BytesIO()
+    pd.DataFrame(rows).to_excel(buffer, index=False, header=False)
+    for filename, content in (
+        ("crime.csv", csv_text.encode("utf-8-sig")),
+        ("crime.xlsx", buffer.getvalue()),
+    ):
+        response = client.post(
+            "/feature/upload",
+            json={"files": [{"filename": filename, "content_base64": encode_bytes(content)}]},
+        )
+        assert response.status_code == 200, filename
+        summary = response.json()["files"][0]
+        assert summary["columns"] == ["범죄별", "2025_계_소계", "2025_계_단독주택"], filename
+        assert summary["preview_rows"] == [
+            {"범죄별": "살인", "2025_계_소계": "123", "2025_계_단독주택": None},
+            {"범죄별": "강도", "2025_계_소계": "87", "2025_계_단독주택": "4"},
+        ], filename
 
 
 def test_rejects_broken_excel_files():
