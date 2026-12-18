@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { useAdminStore } from "@/lib/stores/admin-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AgentOffice, useAgentOffice } from "@/components/admin/agent-office";
+import { AgentList } from "@/components/admin/agent-list";
 import {
   Table,
   TableBody,
@@ -23,12 +25,6 @@ const RECENT_CONTENTS = [
 
 const SECTIONS = ["Dashboard", "AI Agent", "Content", "Social Links", "Settings"];
 
-const METRICS = [
-  { label: "VISITORS", value: "12,480" },
-  { label: "CONTENTS", value: "248" },
-  { label: "MESSAGES", value: "64" },
-];
-
 // 관리자 화면은 각진 1px 테두리를 쓴다.
 const frameClass = "border border-[#333] dark:border-[#6a6e86]";
 const darkButtonClass =
@@ -39,6 +35,8 @@ const cellClass =
 export function AdminDashboard() {
   const router = useRouter();
   const lock = useAdminStore((state) => state.lock);
+  // 오피스와 에이전트 목록이 같은 움직임(화면 연출)을 보여 준다.
+  const agentStates = useAgentOffice();
 
   function logOut() {
     lock();
@@ -100,17 +98,17 @@ export function AdminDashboard() {
             </p>
           </div>
 
-          <div className="mb-10 grid grid-cols-3 gap-7 max-[600px]:mb-7 max-[600px]:grid-cols-1 max-[600px]:gap-3">
-            {METRICS.map((metric) => (
-              <article
-                className={cn("flex min-h-[150px] flex-col items-center justify-center max-[600px]:min-h-[110px]", frameClass)}
-                key={metric.label}
-              >
-                <h3 className="text-[16px] font-bold text-[#6b7280] dark:text-[#a3a7ba]">{metric.label}</h3>
-                <p className="mt-2 text-[48px] font-bold max-[600px]:text-[38px]">{metric.value}</p>
-              </article>
-            ))}
-          </div>
+          <section aria-labelledby="agent-office-title" className={cn("mb-10 max-[600px]:mb-7", frameClass)}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333] px-5 py-3 dark:border-[#6a6e86]">
+              <h3 className="text-[20px] font-bold" id="agent-office-title">
+                AI Office
+              </h3>
+              <p className="text-[13px] text-[#6b7280] dark:text-[#a3a7ba]">
+                화면 연출 · 캐릭터를 누르면 상세 화면으로 이동합니다
+              </p>
+            </div>
+            <AgentOffice states={agentStates} />
+          </section>
 
           <div className="grid grid-cols-2 items-start gap-8 max-[900px]:grid-cols-1">
             <section aria-labelledby="agent-status-title" className={cn("min-w-0 p-7 max-[900px]:p-5", frameClass)}>
@@ -120,12 +118,9 @@ export function AdminDashboard() {
               >
                 AI Agent Status
               </h3>
-              <div className="flex min-h-[120px] items-center border border-[#555] bg-[#f8f9fa] px-3.5 text-[17px] text-[#586273] dark:border-[#6a6e86] dark:bg-[#1e2030] dark:text-[#a3a7ba]">
-                [ AI Agent settings - TBD ]
-              </div>
+              <AgentList frameClass={frameClass} states={agentStates} />
               <p className="mt-5 leading-normal text-[#6b7280] dark:text-[#a3a7ba]">
-                Configure automated response rules, prompt presets, and model fine-tuning settings
-                here.
+                상태는 화면 연출이며, 실제 메일·콘텐츠 작업과는 아직 연결되지 않았습니다.
               </p>
             </section>
 

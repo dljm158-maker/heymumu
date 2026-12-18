@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { LayoutGrid, UserRound } from "lucide-react";
+import { apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PAGE_GUTTER } from "@/components/site/page-container";
 import { GoogleUserMenu } from "@/components/site/google-user-menu";
 import { ThemeToggle } from "@/components/site/theme-toggle";
-import { useAdminStore } from "@/lib/stores/admin-store";
+import { isAdminPath, useAdminStore } from "@/lib/stores/admin-store";
 
 // 런처 안의 바로가기 아이콘. 새 아이콘은 이 목록 끝에 추가한다.
 const SHORTCUTS = [
@@ -30,7 +31,7 @@ export function SiteHeader() {
   const router = useRouter();
   const unlocked = useAdminStore((state) => state.unlocked);
   const lock = useAdminStore((state) => state.lock);
-  const loggedIn = pathname === "/admin" && unlocked;
+  const loggedIn = isAdminPath(pathname) && unlocked;
   const [launcherOpen, setLauncherOpen] = useState(false);
 
   return (
@@ -93,6 +94,8 @@ export function SiteHeader() {
           <Button
             className={loginButtonClass}
             onClick={() => {
+              // 백엔드의 관리자 쿠키도 지운다. 실패해도 화면 잠금은 그대로 한다.
+              void fetch(apiUrl("/auth/admin-logout"), { method: "POST" }).catch(() => undefined);
               lock();
               router.push("/");
             }}

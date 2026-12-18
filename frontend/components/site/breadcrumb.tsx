@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PAGE_GUTTER } from "@/components/site/page-container";
+import { ADMIN_AGENTS } from "@/lib/admin-agents";
 
 // 주소 → 화면에 보일 이름. 새 페이지를 만들면 여기에 추가한다.
 const PAGE_LABELS: Record<string, string> = {
@@ -16,8 +17,11 @@ const PAGE_LABELS: Record<string, string> = {
   "/saju": "사주",
   "/cctv": "서울 CCTV",
   "/cctv/map": "CCTV 지도",
+  "/cctv/analysis": "그래프 크게 보기",
   "/feature": "피처 작업",
   "/admin": "관리자",
+  // 관리자 AI 오피스의 에이전트 상세 화면 (예: /admin/mail-manager → 메일 관리자)
+  ...Object.fromEntries(ADMIN_AGENTS.map((agent) => [`/admin/${agent.id}`, agent.name])),
 };
 
 // 현재 위치 표시(예: 홈 > 타이타닉 > 학습 데이터). 메인 화면(/)과 목록에 없는 주소에서는 보이지 않는다.
