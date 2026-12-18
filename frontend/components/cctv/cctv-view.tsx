@@ -4,7 +4,6 @@ import { PageContainer, PageContent } from "@/components/site/page-container";
 import type { TocGroup } from "@/components/site/page-toc";
 import { ArchitectureSection } from "@/components/cctv/architecture-section";
 import { getCctvMapData } from "@/lib/cctv-map-data";
-import { CctvDistrictMap } from "@/components/cctv/cctv-district-map";
 import { CctvSections } from "@/components/cctv/cctv-sections";
 import type { CctvSection } from "@/components/cctv/cctv-sections";
 import { borderClass, mutedClass } from "@/components/cctv/cctv-ui";
@@ -56,7 +55,7 @@ const SECTIONS: CctvSection[] = [
   { id: "cctv-strategy", content: <StrategySection /> },
   {
     id: "cctv-folium",
-    content: <FoliumSection districtMap={<CctvDistrictMap data={getCctvMapData()} href="/cctv/map" />} />,
+    content: <FoliumSection mapData={getCctvMapData()} />,
   },
 ];
 

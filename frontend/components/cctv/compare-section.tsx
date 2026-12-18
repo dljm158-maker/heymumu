@@ -19,7 +19,7 @@ const HEATMAP_TABS = ["범죄율 정규화", "검거율 정규화"];
 // 데이터로 분석한 뒤 채울 해석 문장. null이면 안내 문구가 보인다.
 const ALLOCATION_NOTE: string | null = null;
 
-function TabButtons({
+export function TabButtons({
   tabs,
   active,
   onChange,
