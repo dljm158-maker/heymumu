@@ -9,3 +9,5 @@ openpyxl
 xlrd
 xgboost
 resend
+googlemaps
+python-multipart
