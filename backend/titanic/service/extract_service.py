@@ -16,7 +16,7 @@ def read_train() -> list[dict[str, str]]:
     return read_csv(TRAIN_CSV_PATH.name)
 
 
-class TitanicService():
+class ExtractService():
     
     def __init__(self):
         pass
@@ -53,4 +53,4 @@ class TitanicService():
 
 
 if __name__ == "__main__":
-    data = TitanicService().extract_train_data()
+    data = ExtractService().extract_train_data()

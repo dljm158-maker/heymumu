@@ -7,7 +7,7 @@ from Launcher.feature.model.feature_model import (
     UploadRequest,
     UploadResult,
 )
-from Launcher.feature.service.feature_service import UploadService
+from Launcher.feature.service.feature_service import FeatureService
 
 router = APIRouter(prefix="/feature")
 
@@ -21,7 +21,7 @@ def get_feature():
 @router.post("/upload")
 def upload_files(payload: UploadRequest) -> UploadResult:
     try:
-        result = UploadService().save_files(
+        result = FeatureService().save_files(
             [file.model_dump() for file in payload.files]
         )
     except ValueError as error:
@@ -37,7 +37,7 @@ def upload_files(payload: UploadRequest) -> UploadResult:
 @router.post("/rows")
 def get_all_rows(payload: RowsRequest) -> FileRows:
     try:
-        result = UploadService().extract_all_rows(payload.filename)
+        result = FeatureService().extract_all_rows(payload.filename)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))
     except FileNotFoundError:

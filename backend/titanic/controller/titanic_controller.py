@@ -11,7 +11,7 @@ from ..model.processing_model import (
     TitanicSummary,
 )
 from ..service.preprocess_service import PreprocessService
-from ..service.extract_service import TitanicService
+from ..service.extract_service import ExtractService
 
 router = APIRouter()
 
@@ -20,7 +20,7 @@ router = APIRouter()
 async def get_titanic() -> TitanicSummary:
     # 서비스가 train.csv·test.csv에서 계산한 4개 통계 딕셔너리를 받아 온다.
     try:
-        summary = TitanicService().extract_train_data() 
+        summary = ExtractService().extract_train_data() 
         # 추출은 서비스가 했기 때문에 위와 같이 표시된다.
     except OSError:
         raise HTTPException(

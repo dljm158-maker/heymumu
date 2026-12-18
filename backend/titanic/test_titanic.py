@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
-from titanic.service.extract_service import TitanicService
+from titanic.service.extract_service import ExtractService
 from titanic.service.titanic_service import TitanicService as LearningService
 
 client = TestClient(app)
@@ -28,7 +28,7 @@ def test_reports_error_when_train_data_is_unreadable(monkeypatch):
     def raise_os_error(self):
         raise FileNotFoundError("train.csv")
 
-    monkeypatch.setattr(TitanicService, "extract_train_data", raise_os_error)
+    monkeypatch.setattr(ExtractService, "extract_train_data", raise_os_error)
     response = client.get("/titanic")
     assert response.status_code == 500
     assert response.json() == {

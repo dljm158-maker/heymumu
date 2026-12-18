@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
-class TitanicModel():
+class ProcessingModel():
 
     pass
 

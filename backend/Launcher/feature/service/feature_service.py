@@ -25,7 +25,7 @@ EXCEL_ENGINES = {".xlsx": "openpyxl", ".xls": "xlrd"}
 ACCEPTED_EXTENSIONS = (".csv", *EXCEL_ENGINES)
 
 
-class UploadService:
+class FeatureService:
 
     def __init__(self, storage: LocalFileStorage | SupabaseFileStorage | None = None) -> None:
         # 저장 위치(로컬 data 폴더 또는 Supabase Storage)는 인프라 계층 저장소 어댑터가 정한다.

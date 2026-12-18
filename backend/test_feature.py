@@ -330,7 +330,7 @@ def test_supabase_storage_without_settings_returns_503():
 
 
 def test_supabase_storage_saves_and_loads_through_storage_api():
-    from Launcher.feature.service.feature_service import UploadService
+    from Launcher.feature.service.feature_service import FeatureService
 
     objects: dict[str, bytes] = {}
     requests: list[httpx.Request] = []
@@ -352,7 +352,7 @@ def test_supabase_storage_saves_and_loads_through_storage_api():
         "feature-uploads",
         client=httpx.Client(transport=httpx.MockTransport(handler)),
     )
-    service = UploadService(storage)
+    service = FeatureService(storage)
 
     summary = service.save_files([{"filename": "인구.csv", "content_base64": encode("a,b\n1,2\n")}])
     assert summary["files"][0]["columns"] == ["a", "b"]

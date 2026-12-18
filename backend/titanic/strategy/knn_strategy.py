@@ -4,7 +4,7 @@ from sklearn.neighbors import KNeighborsClassifier
 from .learning_strategy import LearningStrategy
 
 
-class KNNStrategy(LearningStrategy):
+class KnnStrategy(LearningStrategy):
     name = "KNN"
 
     def __init__(self):

@@ -22,7 +22,7 @@ paths:
 
 - 앞 단계를 건너뛰면 `RuntimeError`를 내는 현재 동작을 유지한다.
 - `submit()`은 사용자가 명시적으로 요청할 때만 실행한다.
-- 이름이 같은 `extract_service.py`의 `TitanicService`는 데이터 요약용이다. 혼동하지 않는다.
+- `extract_service.py`의 `ExtractService`는 데이터 요약용이다. 학습용 `TitanicService`와 혼동하지 않는다.
 
 ## 2. 데이터와 전처리
 

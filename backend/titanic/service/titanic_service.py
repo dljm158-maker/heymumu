@@ -12,8 +12,8 @@ from ..strategy.decision_tree_strategy import DecisionTreeStrategy
 from ..strategy.random_forest_strategy import RandomForestStrategy
 from ..strategy.logistic_regression_strategy import LogisticRegressionStrategy
 from ..strategy.naive_bayes_strategy import NaiveBayesStrategy
-from ..strategy.knn_strategy import KNNStrategy
-from ..strategy.svm_strategy import SVMStrategy
+from ..strategy.knn_strategy import KnnStrategy
+from ..strategy.svm_strategy import SvmStrategy
 from ..strategy.xgboost_strategy import XgboostStrategy
 
 
@@ -39,8 +39,8 @@ class TitanicService:
             RandomForestStrategy(),
             LogisticRegressionStrategy(),
             NaiveBayesStrategy(),
-            KNNStrategy(),
-            SVMStrategy(),
+            KnnStrategy(),
+            SvmStrategy(),
             XgboostStrategy(),
         ]
 
