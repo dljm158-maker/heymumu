@@ -22,7 +22,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 const CONTACT_EMAIL = "dljm158@gmail.com";
 const MAX_FILES = 3;
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+// 첨부 합계 한도 (백엔드 CONTACT_MAX_TOTAL_ATTACHMENT_BYTES와 같다)
+const MAX_TOTAL_BYTES = 3 * 1024 * 1024;
 const IMAGE_TYPES = ".png,.jpg,.jpeg,.gif,.webp";
 const DOCUMENT_TYPES = ".pdf,.txt,.doc,.docx,.hwp";
 const ALLOWED_EXTENSIONS = `${IMAGE_TYPES},${DOCUMENT_TYPES}`.split(",");
@@ -114,10 +115,11 @@ function ContactForm() {
       });
       return;
     }
-    if (selected.some((file) => file.size === 0 || file.size > MAX_FILE_BYTES)) {
+    const totalBytes = [...files, ...selected].reduce((sum, file) => sum + file.size, 0);
+    if (selected.some((file) => file.size === 0) || totalBytes > MAX_TOTAL_BYTES) {
       setStatus({
         kind: "error",
-        text: "첨부파일은 비어 있지 않아야 하며 파일당 5MB 이하여야 합니다.",
+        text: "첨부파일은 비어 있지 않아야 하며 모두 합쳐 3MB 이하여야 합니다.",
       });
       return;
     }
@@ -272,7 +274,7 @@ function ContactForm() {
         />
 
         <p className="mb-2 text-[12px] text-[#5b6763] dark:text-muted-foreground">
-          첨부파일 (선택, 최대 {MAX_FILES}개, 파일당 5MB) — 이미지 또는
+          첨부파일 (선택, 최대 {MAX_FILES}개, 합계 3MB) — 이미지 또는
           PDF/TXT/DOC/HWP 첨부 가능
         </p>
         <div className="flex flex-wrap gap-2">

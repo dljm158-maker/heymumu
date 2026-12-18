@@ -1,52 +1,39 @@
 import base64
-import smtplib
 
 import pytest
+import resend
 from fastapi.testclient import TestClient
+from resend import exceptions as resend_errors
 
 import main
 
 client = TestClient(main.app)
 VALID = {"reply_to": "user@example.com", "message": "안녕하세요"}
+FAKE_KEY = "re_dummy_key_for_test"
 
 
-class FakeSMTP:
+class FakeResend:
+    """resend.Emails.send 대신 쓰는 가짜. 실제로 메일을 보내지 않는다."""
+
     sent = []
-    login_error = None
+    error = None
 
-    def __init__(self, host, port, timeout):
-        self.host, self.port, self.timeout = host, port, timeout
-        self.tls = False
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
-    def starttls(self):
-        self.tls = True
-
-    def login(self, user, password):
-        if FakeSMTP.login_error:
-            raise FakeSMTP.login_error
-        self.credentials = (user, password)
-
-    def send_message(self, mail):
-        FakeSMTP.sent.append((self, mail))
-        return {}
+    @staticmethod
+    def send(params):
+        if FakeResend.error:
+            raise FakeResend.error
+        FakeResend.sent.append(params)
+        return {"id": "fake-mail-id"}
 
 
 @pytest.fixture(autouse=True)
-def smtp(monkeypatch):
-    FakeSMTP.sent = []
-    FakeSMTP.login_error = None
-    monkeypatch.setattr(main, "SMTP_HOST", "smtp.test")
-    monkeypatch.setattr(main, "SMTP_PORT", 587)
-    monkeypatch.setattr(main, "SMTP_USER", "sender@test")
-    monkeypatch.setattr(main, "SMTP_PASSWORD", "dummy")
+def fake_resend(monkeypatch):
+    FakeResend.sent = []
+    FakeResend.error = None
+    monkeypatch.setenv("RESEND_API_KEY", FAKE_KEY)
     monkeypatch.setattr(main, "CONTACT_RECIPIENT", "owner@test")
-    monkeypatch.setattr(main.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(resend.Emails, "send", FakeResend.send)
+    main.contact_send_times.clear()
 
 
 def test_sends_mail_with_attachment():
@@ -63,16 +50,15 @@ def test_sends_mail_with_attachment():
 
     assert response.status_code == 200
     assert response.json() == {"sent": True}
-    server, mail = FakeSMTP.sent[0]
-    assert (server.host, server.port, server.tls) == ("smtp.test", 587, True)
-    assert server.credentials == ("sender@test", "dummy")
-    assert mail["To"] == "owner@test"
-    assert mail["From"] == "sender@test"
-    assert mail["Reply-To"] == "user@example.com"
-    assert "안녕하세요" in mail.get_body().get_content()
-    attachment = next(mail.iter_attachments())
-    assert attachment.get_filename() == "note.txt"
-    assert attachment.get_content().strip() == "hello"
+    mail = FakeResend.sent[0]
+    assert mail["to"] == ["owner@test"]
+    assert mail["from"] == "Hey MUMU <hello@meetmooai.com>"
+    assert mail["reply_to"] == "user@example.com"
+    assert "안녕하세요" in mail["text"]
+    attachment = mail["attachments"][0]
+    assert attachment["filename"] == "note.txt"
+    assert attachment["content_type"] == "text/plain"
+    assert base64.b64decode(attachment["content"]) == b"hello"
 
 
 @pytest.mark.parametrize(
@@ -93,33 +79,75 @@ def test_rejects_invalid_input(body):
     response = client.post("/contact", json=body)
 
     assert response.status_code == 422
-    assert FakeSMTP.sent == []
+    assert FakeResend.sent == []
 
 
 def test_rejects_oversized_attachment(monkeypatch):
-    monkeypatch.setattr(main, "CONTACT_MAX_ATTACHMENT_BYTES", 3)
+    monkeypatch.setattr(main, "CONTACT_MAX_TOTAL_ATTACHMENT_BYTES", 3)
     body = {
         **VALID,
         "attachments": [{"filename": "a.txt", "content_base64": "aGVsbG8="}],
     }
     assert client.post("/contact", json=body).status_code == 422
-    assert FakeSMTP.sent == []
+    assert FakeResend.sent == []
 
 
-def test_reports_missing_smtp_settings(monkeypatch):
-    monkeypatch.setattr(main, "SMTP_PASSWORD", "")
+def test_rejects_attachments_over_total_limit(monkeypatch):
+    # 파일 하나씩은 한도(8바이트) 안이지만 합치면 10바이트라 거절해야 한다.
+    monkeypatch.setattr(main, "CONTACT_MAX_TOTAL_ATTACHMENT_BYTES", 8)
+    hello = "aGVsbG8="  # "hello" (5바이트)
+    body = {
+        **VALID,
+        "attachments": [
+            {"filename": "a.txt", "content_base64": hello},
+            {"filename": "b.txt", "content_base64": hello},
+        ],
+    }
+
+    response = client.post("/contact", json=body)
+
+    assert response.status_code == 422
+    assert "합쳐 3MB" in response.json()["detail"]
+    assert FakeResend.sent == []
+
+
+def test_reports_missing_resend_key(monkeypatch):
+    monkeypatch.setenv("RESEND_API_KEY", "")
 
     response = client.post("/contact", json=VALID)
 
     assert response.status_code == 503
-    assert FakeSMTP.sent == []
+    assert FakeResend.sent == []
 
 
-def test_reports_authentication_failure():
-    FakeSMTP.login_error = smtplib.SMTPAuthenticationError(535, b"bad")
+def test_reports_send_failure_without_key():
+    FakeResend.error = resend_errors.InvalidApiKeyError(f"API key {FAKE_KEY} is invalid", "401", "invalid_api_key")
 
     response = client.post("/contact", json=VALID)
 
     assert response.status_code == 502
-    assert response.json()["detail"] == "메일 서버 인증에 실패했습니다."
-    assert "dummy" not in response.text
+    assert "메일 발송 키가 올바르지 않습니다" in response.json()["detail"]
+    assert FAKE_KEY not in response.text
+
+
+def test_limits_five_mails_per_minute():
+    for _ in range(5):
+        assert client.post("/contact", json=VALID).status_code == 200
+
+    response = client.post("/contact", json=VALID)
+
+    assert response.status_code == 429
+    assert "1분에 5통" in response.json()["detail"]
+    assert len(FakeResend.sent) == 5
+
+
+def test_rate_limit_resets_after_one_minute(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(main.time, "monotonic", lambda: clock[0])
+    for _ in range(5):
+        client.post("/contact", json=VALID)
+    assert client.post("/contact", json=VALID).status_code == 429
+
+    clock[0] += 60
+
+    assert client.post("/contact", json=VALID).status_code == 200

@@ -3,8 +3,9 @@ import binascii
 import logging
 import os
 import re
-import smtplib
-from email.message import EmailMessage
+import threading
+import time
+from collections import deque
 from pathlib import Path
 
 import httpx
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from Launcher.feature.controller.feature_controller import router as feature_router
 from Launcher.login.controller.google_auth_controller import router as google_auth_router
+from Launcher.mail.service.mail_service import MailConfigError, MailSendError, MailService
 from seoul.controller.cctv_controller import router as cctv_router
 from titanic.controller.titanic_controller import router as titanic_router
 
@@ -25,16 +27,18 @@ SUPABASE_API_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv(
     "SUPABASE_ANON_KEY", ""
 )
 
-# 문의 메일 발송 설정 (backend/.env)
+# 문의 메일 받는 주소 (backend/.env). 발송은 Resend(Launcher/mail/service/mail_service.py)로 한다.
 CONTACT_RECIPIENT = os.getenv("CONTACT_RECIPIENT", "dljm158@gmail.com")
-SMTP_HOST = os.getenv("SMTP_HOST", "")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USER = os.getenv("SMTP_USER", "")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 CONTACT_MAX_ATTACHMENTS = 3
-CONTACT_MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+# 첨부 합계 한도. Vercel은 요청 하나를 약 4.5MB까지만 받고, base64로 보내면 크기가 약 1.33배가 되므로 3MB로 둔다.
+CONTACT_MAX_TOTAL_ATTACHMENT_BYTES = 3 * 1024 * 1024
+# 문의 메일 발송 제한: 모든 방문자를 합쳐 1분(60초)에 5통까지
+CONTACT_RATE_LIMIT = 5
+CONTACT_RATE_WINDOW_SECONDS = 60
+contact_send_times: deque[float] = deque()
+contact_rate_lock = threading.Lock()
 CONTACT_ATTACHMENT_TYPES = {
     ".png": ("image", "png"),
     ".jpg": ("image", "jpeg"),
@@ -180,11 +184,8 @@ def send_contact_mail(contact: ContactMessage):
     if not message:
         raise HTTPException(status_code=422, detail="내용을 입력해 주세요.")
 
-    mail = EmailMessage()
-    mail["Subject"] = "[MeetMooai] 홈페이지 문의"
-    mail["To"] = CONTACT_RECIPIENT
-    mail["Reply-To"] = reply_to
-    mail.set_content(f"회신 이메일: {reply_to}\n\n{message}")
+    attachments: list[dict[str, str]] = []
+    total_bytes = 0
 
     for attachment in contact.attachments:
         filename = Path(attachment.filename.replace("\\", "/")).name
@@ -200,52 +201,45 @@ def send_contact_mail(contact: ContactMessage):
             raise HTTPException(
                 status_code=422, detail="첨부파일을 읽을 수 없습니다."
             ) from error
-        if not content or len(content) > CONTACT_MAX_ATTACHMENT_BYTES:
+        total_bytes += len(content)
+        if not content or total_bytes > CONTACT_MAX_TOTAL_ATTACHMENT_BYTES:
             raise HTTPException(
                 status_code=422,
-                detail="첨부파일은 비어 있지 않아야 하며 파일당 5MB 이하여야 합니다.",
+                detail="첨부파일은 비어 있지 않아야 하며 모두 합쳐 3MB 이하여야 합니다.",
             )
-        mail.add_attachment(
-            content,
-            maintype=content_type[0],
-            subtype=content_type[1],
-            filename=filename,
+        attachments.append(
+            {
+                "filename": filename,
+                "content": base64.b64encode(content).decode("ascii"),
+                "content_type": f"{content_type[0]}/{content_type[1]}",
+            }
         )
 
-    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
-        raise HTTPException(
-            status_code=503,
-            detail="서버에 메일 발송 설정(SMTP)이 되어 있지 않습니다.",
-        )
-    mail["From"] = SMTP_USER
+    # 입력 검사를 통과한 발송 시도만 센다. 제한을 넘으면 보내지 않고 429를 돌려준다.
+    with contact_rate_lock:
+        now = time.monotonic()
+        while contact_send_times and now - contact_send_times[0] >= CONTACT_RATE_WINDOW_SECONDS:
+            contact_send_times.popleft()
+        if len(contact_send_times) >= CONTACT_RATE_LIMIT:
+            wait_seconds = int(CONTACT_RATE_WINDOW_SECONDS - (now - contact_send_times[0])) + 1
+            raise HTTPException(
+                status_code=429,
+                detail=f"메일은 1분에 {CONTACT_RATE_LIMIT}통까지 보낼 수 있습니다. {wait_seconds}초 뒤 다시 시도해 주세요.",
+            )
+        contact_send_times.append(now)
 
     try:
-        if SMTP_PORT == 465:
-            server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15)
-        else:
-            server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15)
-        with server:
-            if SMTP_PORT != 465:
-                server.starttls()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            refused = server.send_message(mail)
-    except smtplib.SMTPAuthenticationError as error:
-        raise HTTPException(
-            status_code=502, detail="메일 서버 인증에 실패했습니다."
-        ) from error
-    except TimeoutError as error:
-        raise HTTPException(
-            status_code=504, detail="메일 서버 요청 시간이 초과되었습니다."
-        ) from error
-    except (smtplib.SMTPException, OSError) as error:
-        raise HTTPException(
-            status_code=502, detail="메일을 발송하지 못했습니다."
-        ) from error
-
-    if refused:
-        raise HTTPException(
-            status_code=502, detail="메일 서버가 수신 주소를 거부했습니다."
+        MailService().send(
+            CONTACT_RECIPIENT,
+            "[MeetMooai] 홈페이지 문의",
+            text=f"회신 이메일: {reply_to}\n\n{message}",
+            reply_to=reply_to,
+            attachments=attachments,
         )
+    except MailConfigError as error:
+        raise HTTPException(status_code=503, detail="서버에 메일 발송 설정이 되어 있지 않습니다.") from error
+    except MailSendError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
     return {"sent": True}
 
 
