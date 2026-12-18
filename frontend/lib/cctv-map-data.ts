@@ -15,12 +15,13 @@ const QUINTILE_COLORS = ["#fee5d9", "#fcae91", "#fb6a4a", "#de2d26", "#a50f15"];
 export type MetricKey = "crime_count" | "crime_rate" | "arrest_count" | "cctv_count" | "population";
 
 // folium 지도의 층 선택 순서·이름과 같다.
+// shortLabel: 지도 오른쪽 패널에 쓰는 짧은 이름
 const METRICS: MapMetric[] = [
-  { key: "crime_count", label: "범죄 건수 (2021)", unit: "건", digits: 0 },
-  { key: "crime_rate", label: "인구 1만 명당 범죄 (2021 범죄 ÷ 2025 인구)", unit: "건", digits: 1 },
-  { key: "arrest_count", label: "검거 건수 (2021)", unit: "건", digits: 0 },
-  { key: "cctv_count", label: "CCTV 수 (2025)", unit: "대", digits: 0 },
-  { key: "population", label: "인구 (2025)", unit: "명", digits: 0 },
+  { key: "crime_count", label: "범죄 건수 (2021)", shortLabel: "범죄 건수 (2021)", unit: "건", digits: 0 },
+  { key: "crime_rate", label: "인구 1만 명당 범죄 (2021 범죄 ÷ 2025 인구)", shortLabel: "인구 1만 명당 범죄", unit: "건", digits: 1 },
+  { key: "arrest_count", label: "검거 건수 (2021)", shortLabel: "검거 건수 (2021)", unit: "건", digits: 0 },
+  { key: "cctv_count", label: "CCTV 수 (2025)", shortLabel: "CCTV 수 (2025)", unit: "대", digits: 0 },
+  { key: "population", label: "인구 (2025)", shortLabel: "인구 (2025)", unit: "명", digits: 0 },
 ];
 
 type Position = [number, number];
@@ -29,7 +30,7 @@ type DistrictFeature = {
   geometry: { type: "Polygon"; coordinates: Position[][] } | { type: "MultiPolygon"; coordinates: Position[][][] };
 };
 
-export type MapMetric = { key: MetricKey; label: string; unit: string; digits: number };
+export type MapMetric = { key: MetricKey; label: string; shortLabel: string; unit: string; digits: number };
 export type MapDistrict = {
   name: string;
   path: string;
@@ -46,6 +47,8 @@ export type CctvMapData = {
   districts: MapDistrict[];
   policeStations: MapPoliceStation[];
   quintileColors: string[];
+  // 지표별 25개 구 중 최댓값 (패널 막대 길이 = 구의 값 ÷ 최댓값)
+  metricMax: Record<MetricKey, number>;
   lonTicks: MapTick[];
   latTicks: MapTick[];
 };
@@ -98,6 +101,8 @@ export function getCctvMapData(): CctvMapData {
 
   const valuesByDistrict = new Map<string, Record<MetricKey, number>>();
   for (const row of rows) {
+    // 경찰서가 2곳인 구는 같은 값이 두 줄 있으므로 처음 한 줄만 쓴다. (더하지 않는다)
+    if (valuesByDistrict.has(row.district)) continue;
     valuesByDistrict.set(row.district, {
       crime_count: row.crime,
       crime_rate: Math.round((row.crime / row.population) * 10000 * 10) / 10,
@@ -149,6 +154,9 @@ export function getCctvMapData(): CctvMapData {
     districts,
     policeStations: rows.map((row) => ({ name: row.station, x: toX(row.lon), y: toY(row.lat) })),
     quintileColors: QUINTILE_COLORS,
+    metricMax: Object.fromEntries(
+      METRICS.map((metric) => [metric.key, Math.max(...[...valuesByDistrict.values()].map((values) => values[metric.key]))]),
+    ) as Record<MetricKey, number>,
     lonTicks: tickValues(minLon, maxLon, 0.1).map((lon) => ({ position: toX(lon), label: lon.toFixed(1) })),
     latTicks: tickValues(minLat, maxLat, 0.05).map((lat) => ({ position: toY(lat), label: lat.toFixed(2) })),
   };

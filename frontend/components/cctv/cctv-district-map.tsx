@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import type { PointerEvent } from "react";
+import { useRef, useState } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 import type { CctvMapData, MapDistrict, MapMetric, MapPoliceStation, MetricKey } from "@/lib/cctv-map-data";
 
 // flip: 마우스가 오른쪽에 있으면 안내 상자를 왼쪽에 띄워 화면 밖으로 나가지 않게 한다.
@@ -11,6 +11,8 @@ type HoverState =
   | ({ kind: "district"; district: MapDistrict } & Position)
   | ({ kind: "station"; station: MapPoliceStation } & Position)
   | null;
+
+const INITIAL_DISTRICT = "강남구";
 
 // 지도는 화면 너비에 맞춰 줄어들므로, 휴대폰에서는 SVG 안 글자를 키워 읽을 수 있게 한다.
 const axisTextClass = "fill-[#444] text-[11px] max-[480px]:text-[22px]";
@@ -22,19 +24,24 @@ function formatValue(metric: MapMetric, value: number): string {
 
 // backend/seoul/data/derived_data/_seoul_map.html(folium 지도)을 옮긴 SVG 지도.
 // 지표 5개 중 하나를 골라 5분위 색으로 칠하고, 경찰서 위치를 켜고 끌 수 있다.
-// 오른쪽 막대로 지표별 배분 비중(0~100%)을 정하고 합계를 보여 준다.
+// 오른쪽 패널에는 보고 있는 구의 값 5개와 막대(25개 구 중 최댓값 대비)를 보여 준다.
 // href가 있으면 지도를 누를 때 그 주소를 새 탭에서 연다.
 export function CctvDistrictMap({ data, href }: { data: CctvMapData; href?: string }) {
   const [metricKey, setMetricKey] = useState<MetricKey>("cctv_count");
   const [showStations, setShowStations] = useState(true);
-  // 배분에 쓸 지표별 비중(0~100%). 처음에는 다섯 지표를 똑같이 20%씩 둔다.
-  const [weights, setWeights] = useState<Record<MetricKey, number>>(() =>
-    Object.fromEntries(data.metrics.map((metric) => [metric.key, 20])) as Record<MetricKey, number>,
-  );
-  const weightTotal = Object.values(weights).reduce((sum, weight) => sum + weight, 0);
   const [hover, setHover] = useState<HoverState>(null);
+  // 패널에 보여 줄 구. 처음에는 강남구, 마우스가 지도를 벗어나도 마지막으로 본 구를 유지한다.
+  const [selectedName, setSelectedName] = useState(INITIAL_DISTRICT);
+  // 마지막으로 누른 방식(mouse, touch, pen). 휴대폰에서 누르면 새 탭을 열지 않고 구만 바꾼다.
+  const pointerTypeRef = useRef("mouse");
   const { plot } = data;
-  const hoveredDistrict = hover?.kind === "district" ? hover.district : null;
+  const selectedDistrict =
+    data.districts.find((district) => district.name === selectedName) ?? data.districts[0];
+
+  function handleDistrictClick(event: MouseEvent<SVGPathElement>, district: MapDistrict) {
+    setSelectedName(district.name);
+    if (pointerTypeRef.current !== "mouse") event.preventDefault();
+  }
 
   function pointerPosition(event: PointerEvent<SVGElement>): Position | null {
     const box = event.currentTarget.ownerSVGElement?.closest("[data-map-box]")?.getBoundingClientRect();
@@ -59,8 +66,13 @@ export function CctvDistrictMap({ data, href }: { data: CctvMapData; href?: stri
           fill={district.colors[metricKey]}
           fillOpacity={0.85}
           key={district.name}
+          onClick={(event) => handleDistrictClick(event, district)}
+          onPointerDown={(event) => {
+            pointerTypeRef.current = event.pointerType;
+          }}
           onPointerLeave={() => setHover(null)}
           onPointerMove={(event) => {
+            if (event.pointerType === "mouse") setSelectedName(district.name);
             const position = pointerPosition(event);
             if (position) setHover({ kind: "district", district, ...position });
           }}
@@ -71,14 +83,14 @@ export function CctvDistrictMap({ data, href }: { data: CctvMapData; href?: stri
         </path>
       ))}
 
-      {/* 가리킨 구의 테두리를 진하게 (folium의 강조 효과) */}
-      {hoveredDistrict && (
+      {/* 패널에 보여 주는 구를 검은 테두리로 표시한다 */}
+      {selectedDistrict && (
         <path
           aria-hidden="true"
-          d={hoveredDistrict.path}
+          d={selectedDistrict.path}
           fill="none"
           pointerEvents="none"
-          stroke="#333333"
+          stroke="#000000"
           strokeWidth={3}
         />
       )}
@@ -206,50 +218,43 @@ export function CctvDistrictMap({ data, href }: { data: CctvMapData; href?: stri
             </div>
           </div>
 
-          {/* 지표별 배분 비중 (folium 지도의 층 선택을 대신한다). 배분 계산은 아직 하지 않는다. */}
-          <fieldset className="flex flex-col gap-3 rounded-lg border border-[#e3e6ec] p-3 text-[12px]">
-            <legend className="px-1 font-bold">지표별 배분 비중</legend>
-            {data.metrics.map((metric) => {
-              const active = metric.key === metricKey;
-              return (
-                <div key={metric.key}>
-                  <div className="flex items-start justify-between gap-2">
-                    <button
-                      aria-pressed={active}
-                      className={`-mx-1 min-h-8 rounded px-1 text-left leading-snug hover:underline focus-visible:outline-2 focus-visible:outline-[#a50f15] ${active ? "font-bold text-[#a50f15]" : ""}`}
-                      onClick={() => setMetricKey(metric.key)}
-                      title="눌러서 지도 색 기준으로 보기"
-                      type="button"
-                    >
-                      {active && <span aria-hidden="true">● </span>}
-                      {metric.label}
-                    </button>
-                    <output className="pt-1.5 font-bold tabular-nums" htmlFor={`cctv-weight-${metric.key}`}>
-                      {weights[metric.key]}%
-                    </output>
+          {/* 보고 있는 구의 값 (막대 = 25개 구 중 최댓값 대비). 지표 이름을 누르면 지도 색 기준이 바뀐다. */}
+          <section
+            aria-label="선택한 구의 지표"
+            aria-live="polite"
+            className="flex flex-col gap-3 rounded-lg border border-[#e3e6ec] p-3 text-[12px]"
+          >
+            <h4 className="text-[16px] font-bold">{selectedDistrict?.name}</h4>
+            {selectedDistrict &&
+              data.metrics.map((metric) => {
+                const active = metric.key === metricKey;
+                const value = selectedDistrict.values[metric.key];
+                const max = data.metricMax[metric.key];
+                const ratio = max > 0 ? Math.min(1, value / max) : 0;
+                return (
+                  <div key={metric.key}>
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        aria-pressed={active}
+                        className={`-mx-1 min-h-7 rounded px-1 text-left leading-snug hover:underline focus-visible:outline-2 focus-visible:outline-[#a50f15] ${active ? "font-bold text-[#a50f15]" : ""}`}
+                        onClick={() => setMetricKey(metric.key)}
+                        title="눌러서 지도 색 기준으로 보기"
+                        type="button"
+                      >
+                        {metric.shortLabel}
+                      </button>
+                      <span className="pt-1 font-bold whitespace-nowrap tabular-nums">{formatValue(metric, value)}</span>
+                    </div>
+                    <div aria-hidden="true" className="mt-1 h-2 overflow-hidden rounded-full bg-[#eceef2]">
+                      <div
+                        className={`h-full rounded-full ${active ? "bg-[#a50f15]" : "bg-[#9aa0aa]"}`}
+                        style={{ width: `${ratio * 100}%` }}
+                      />
+                    </div>
                   </div>
-                  <input
-                    aria-label={`${metric.label} 비중`}
-                    className="h-6 w-full cursor-pointer accent-[#a50f15]"
-                    id={`cctv-weight-${metric.key}`}
-                    max={100}
-                    min={0}
-                    onChange={(event) => setWeights({ ...weights, [metric.key]: Number(event.target.value) })}
-                    step={1}
-                    type="range"
-                    value={weights[metric.key]}
-                  />
-                </div>
-              );
-            })}
-            <div className="flex items-center justify-between border-t border-[#e3e6ec] pt-2 text-[13px]">
-              <span className="font-bold">합계</span>
-              <output aria-live="polite" className="font-bold tabular-nums">
-                {weightTotal}%
-              </output>
-            </div>
-            <p className="text-[#666]">지표 이름을 누르면 지도 색 기준이 바뀝니다. 비중은 아직 배분 계산에 쓰이지 않습니다.</p>
-            <label className="flex min-h-8 cursor-pointer items-center gap-1.5">
+                );
+              })}
+            <label className="flex min-h-8 border-t border-[#e3e6ec] pt-2 cursor-pointer items-center gap-1.5">
               <input
                 checked={showStations}
                 className="size-4 accent-[#a50f15]"
@@ -258,7 +263,8 @@ export function CctvDistrictMap({ data, href }: { data: CctvMapData; href?: stri
               />
               경찰서 위치
             </label>
-          </fieldset>
+            <p className="text-[#666]">막대 길이는 25개 구 중 최댓값 대비 비율입니다.</p>
+          </section>
         </div>
       </div>
     </div>
