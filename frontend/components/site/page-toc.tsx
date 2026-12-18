@@ -69,7 +69,10 @@ export function PageToc({
       {open && (
         <nav
           aria-label="목차"
-          className="grid grid-cols-2 gap-x-5 gap-y-4 rounded-2xl border border-[#e2e2e2] bg-card p-4 dark:border-[#353850] max-[480px]:grid-cols-1"
+          className={cn(
+            "grid grid-cols-2 gap-x-5 gap-y-4 rounded-2xl border border-[#e2e2e2] bg-card p-4 dark:border-[#353850] max-[480px]:grid-cols-1",
+            groups.length >= 3 && "grid-cols-3",
+          )}
           id={panelId}
         >
           {groups.map((group) => (

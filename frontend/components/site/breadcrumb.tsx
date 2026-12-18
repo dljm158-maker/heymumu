@@ -14,6 +14,8 @@ const PAGE_LABELS: Record<string, string> = {
   "/titanic/test": "테스트 데이터",
   "/titanic/survivors": "생존자",
   "/saju": "사주",
+  "/cctv": "서울 CCTV",
+  "/cctv/map": "CCTV 지도",
   "/feature": "피처 작업",
   "/admin": "관리자",
 };

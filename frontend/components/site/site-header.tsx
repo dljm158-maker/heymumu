@@ -18,6 +18,7 @@ const SHORTCUTS = [
   { href: "/login", label: "로그인", image: null, width: 0, height: 0 },
   { href: "/feature", label: "피처 작업", image: "/titanic.png", width: 256, height: 197 },
   { href: "/saju", label: "사주", image: "/saju.svg", width: 144, height: 144 },
+  { href: "/cctv", label: "CCTV", image: "/cctv.svg", width: 144, height: 144 },
 ];
 
 const loginButtonClass =
