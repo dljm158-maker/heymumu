@@ -10,14 +10,19 @@ from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from Launcher.feature.controller.feature_controller import router as feature_router
 from Launcher.login.controller.google_auth_controller import router as google_auth_router
+from Launcher.login.service.google_auth_service import ACCESS_COOKIE, REFRESH_COOKIE, GoogleAuthService
+from Launcher.mail.model.send_email_model import SendEmailRequest, SendEmailResult
+from Launcher.mail.service.admin_mail_service import AdminMailError, AdminMailService, admin_email_from_env
 from Launcher.mail.service.mail_service import MailConfigError, MailSendError, MailService
 from seoul.controller.cctv_controller import router as cctv_router
+from seoul.controller.crime_controller import router as crime_router
+from seoul.controller.seoul_controller import router as seoul_router
 from titanic.controller.titanic_controller import router as titanic_router
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -87,6 +92,12 @@ app.include_router(feature_router)
 # 서울 CCTV 배분 조건 확인 API (backend/seoul/controller)
 app.include_router(cctv_router)
 
+# 서울 CCTV 지도 패널의 지표별 배분 비중 전송 API (backend/seoul/controller)
+app.include_router(seoul_router)
+
+# 서울 범죄 상관관계·유형별 히트맵 API (backend/seoul/controller)
+app.include_router(crime_router)
+
 # 구글 로그인 API - Supabase 경유 (backend/Launcher/login/controller)
 app.include_router(google_auth_router)
 
@@ -103,55 +114,6 @@ class HideAuthCodeFilter(logging.Filter):
 
 
 logging.getLogger("uvicorn.access").addFilter(HideAuthCodeFilter())
-
-# 1. 국가별 수도 데이터
-CAPITALS = {
-    "한국": "서울",
-    "대한민국": "서울",
-    "미국": "워싱턴 D.C.",
-    "일본": "도쿄",
-    "중국": "베이징",
-    "프랑스": "파리",
-    "영국": "런던",
-    "독일": "베를린",
-    "러시아": "모스크바"
-}
-
-# 2. 태양계 행성 순서 데이터
-PLANETS = {
-    "수성": "첫 번째",
-    "금성": "두 번째",
-    "지구": "세 번째",
-    "화성": "네 번째",
-    "목성": "다섯 번째",
-    "토성": "여섯 번째",
-    "천왕성": "일곱 번째",
-    "해왕성": "여덟 번째"
-}
-
-# 3. 수도 질문 정규식
-CAPITAL_QUESTION = re.compile(
-    r"(대한민국|한국|미국|일본|중국|프랑스|영국|독일|러시아)"
-    r"(?:\s*의)?\s*수도"
-    r"(?:\s*[는가])?\s*"
-    r"(?:어디(?:야|예요|인가요|입니까|인지\s*알려\s*줘)?|"
-    r"뭐(?:야|예요|죠)?|알려\s*줘)?\s*[?!.]*"
-)
-
-# 4. 행성 질문 정규식
-PLANET_QUESTION = re.compile(
-    r"^\s*(수성|금성|지구|화성|목성|토성|천왕성|해왕성)"
-    r"\s*(?:은|는)?\s*"
-    r"(?:태양계\s*의?\s*)?"
-    r"몇\s*번째\s*행성"
-    r"\s*(?:이야|예요|이에요|인가요|입니까)?"
-    r"\s*[?!.]*\s*$"
-)
-
-# 5. 질문 데이터 모델
-class Question(BaseModel):
-    question: str
-
 
 class LoginCredentials(BaseModel):
     email: str
@@ -297,16 +259,11 @@ async def login(credentials: LoginCredentials):
             )
         return {"authenticated": True}
 
-    error_code = (
-        response_body.get("code", "")
-        if isinstance(response_body, dict)
-        else ""
-    )
-    error_message = (
-        response_body.get("message", "")
-        if isinstance(response_body, dict)
-        else ""
-    )
+    # Supabase는 오류 코드를 error_code에, 문구를 msg에 담는다. (code에는 숫자 HTTP 상태가 온다)
+    # 예전 형식(code/message 문자열)도 함께 읽는다.
+    body = response_body if isinstance(response_body, dict) else {}
+    error_code = body.get("error_code") or body.get("code") or ""
+    error_message = body.get("msg") or body.get("message") or ""
 
     if error_code == "invalid_credentials" or (
         isinstance(error_message, str)
@@ -335,39 +292,14 @@ async def login(credentials: LoginCredentials):
     )
 
 
-# 6. 질문 처리 API
-@app.post("/chat")
-def chat(data: Question):
-
-    question = data.question.strip()
-
-    print("받은 질문:", repr(question))
-
-    # 수도 질문 처리
-    match = CAPITAL_QUESTION.fullmatch(question)
-
-    if match:
-        country = match.group(1)
-        print("수도 질문 성공:", country)
-
-        return {
-            "answer": f"{CAPITALS[country]}입니다."
-        }
-
-    # 행성 질문 처리
-    match = PLANET_QUESTION.fullmatch(question)
-
-    if match:
-        planet = match.group(1)
-        print("행성 질문 성공:", planet)
-
-        return {
-            "answer": f"{PLANETS[planet]}입니다."
-        }
-
-    # 일치하는 질문이 없는 경우
-    print("질문 매칭 실패")
-
-    return {
-        "answer": "해당 정보가 없습니다."
-    }
+# 관리자 메일 화면(/admin/mail-manager)의 '보내기'. 관리자 확인 → Resend 발송은 AdminMailService가 한다.
+@app.post("/send-email", response_model=SendEmailResult)
+async def send_email(payload: SendEmailRequest, request: Request, response: Response):
+    service = AdminMailService(admin_email_from_env(CONTACT_RECIPIENT))
+    try:
+        admin = await service.require_admin(request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE))
+        if admin.renewed is not None:
+            GoogleAuthService().set_session_cookies(response, admin.renewed)
+        return await service.send(payload)
+    except AdminMailError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error

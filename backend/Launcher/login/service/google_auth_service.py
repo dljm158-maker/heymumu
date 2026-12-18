@@ -98,6 +98,13 @@ class GoogleAuthService:
         self, access_token: str | None, refresh_token: str | None
     ) -> tuple[GoogleUser, SupabaseSession | None]:
         """Return the user and, if the session was renewed, the new session to store."""
+        user, _, renewed = await self.get_current_session(access_token, refresh_token)
+        return user, renewed
+
+    async def get_current_session(
+        self, access_token: str | None, refresh_token: str | None
+    ) -> tuple[GoogleUser, str, SupabaseSession | None]:
+        """Return the user, a usable access token, and the renewed session to store (or None)."""
         if not access_token and not refresh_token:
             raise NotLoggedInError()
         url, key = self._config()
@@ -105,7 +112,7 @@ class GoogleAuthService:
         if access_token:
             user = await self._fetch_user(url, key, access_token)
             if user is not None:
-                return user, None
+                return user, access_token, None
 
         # access token이 만료됐으면 refresh token으로 한 번만 새로 받는다.
         if not refresh_token:
@@ -116,7 +123,7 @@ class GoogleAuthService:
         user = await self._fetch_user(url, key, session.access_token)
         if user is None:
             raise NotLoggedInError()
-        return user, session
+        return user, session.access_token, session
 
     async def logout(self, access_token: str | None) -> None:
         """End the session on Supabase too. Cookies are cleared by the caller even if this fails."""
