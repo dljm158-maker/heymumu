@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiUrl, hasErrorDetail } from "@/lib/api";
+import { GOOGLE_ERROR_MESSAGES, GOOGLE_LOGIN_URL } from "@/lib/google-auth-api";
 import { useAdminStore } from "@/lib/stores/admin-store";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -30,10 +31,13 @@ const inputClass =
 const outlineButtonClass =
   "border-[#dedede] bg-white text-[14px] text-[#171717] hover:bg-[#f7f7f7] hover:text-[#171717] dark:border-[#4a4e66] dark:bg-[#1e2030] dark:text-[#e6e7ee] dark:hover:bg-[#2a2d40]";
 
-export function LoginForm() {
+// googleError: 구글 로그인 취소·실패 코드 (app/login/page.tsx가 주소에서 읽어 넘겨준다)
+export function LoginForm({ googleError }: { googleError?: string }) {
   const router = useRouter();
   const unlock = useAdminStore((state) => state.unlock);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(
+    googleError ? (GOOGLE_ERROR_MESSAGES[googleError] ?? GOOGLE_ERROR_MESSAGES.failed) : "",
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -188,9 +192,11 @@ export function LoginForm() {
               <span>또는</span>
             </div>
 
+            {/* 구글 로그인은 관리자 권한을 주지 않는다. 백엔드가 Supabase 구글 로그인 창으로 보낸다. */}
             <Button
               className={`h-10 w-full gap-[9px] rounded-[7px] font-[550] ${outlineButtonClass}`}
-              type="button"
+              nativeButton={false}
+              render={<a href={GOOGLE_LOGIN_URL} />}
               variant="outline"
             >
               <span aria-hidden="true" className="text-[15px] font-bold">

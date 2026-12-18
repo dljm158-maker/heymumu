@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { getGoogleUser, logoutGoogle } from "@/lib/google-auth-api";
+import type { GoogleUser } from "@/lib/google-auth-api";
+
+// 구글로 로그인한 사람의 이름과 로그아웃 버튼. 로그인 상태는 백엔드 쿠키로 유지되므로 새로고침해도 다시 불러온다.
+// 관리자 권한과는 관계없다.
+export function GoogleUserMenu() {
+  const [user, setUser] = useState<GoogleUser | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+    getGoogleUser()
+      .then((result) => {
+        if (!ignore) setUser(result);
+      })
+      .catch(() => {
+        // 로그인 확인이 안 되면 로그인하지 않은 것처럼 보인다.
+        if (!ignore) setUser(null);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  async function handleLogout() {
+    setErrorMessage("");
+    try {
+      await logoutGoogle();
+      setUser(null);
+    } catch {
+      setErrorMessage("로그아웃하지 못했어요. 다시 눌러 주세요.");
+    }
+  }
+
+  if (!user) return null;
+
+  return (
+    <div className="flex items-center gap-2 max-[480px]:gap-1.5">
+      <span className="max-w-[160px] truncate text-[15px] font-semibold max-[480px]:max-w-[72px] max-[480px]:text-[13px]" title={user.email}>
+        {user.name}님
+      </span>
+      <Button
+        className="h-10 rounded-lg px-3 text-[14px] max-[480px]:h-9 max-[480px]:px-2.5"
+        onClick={handleLogout}
+        title={errorMessage || `${user.name} 로그아웃`}
+        variant="outline"
+      >
+        로그아웃
+      </Button>
+      {errorMessage && (
+        <span className="text-[12px] text-destructive" role="alert">
+          {errorMessage}
+        </span>
+      )}
+    </div>
+  );
+}

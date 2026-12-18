@@ -1,5 +1,6 @@
 import base64
 import binascii
+import logging
 import os
 import re
 import smtplib
@@ -13,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from Launcher.feature.controller.feature_controller import router as feature_router
+from Launcher.login.controller.google_auth_controller import router as google_auth_router
 from seoul.controller.cctv_controller import router as cctv_router
 from titanic.controller.titanic_controller import router as titanic_router
 
@@ -80,6 +82,23 @@ app.include_router(feature_router)
 
 # 서울 CCTV 배분 조건 확인 API (backend/seoul/controller)
 app.include_router(cctv_router)
+
+# 구글 로그인 API - Supabase 경유 (backend/Launcher/login/controller)
+app.include_router(google_auth_router)
+
+
+# 서버 접속 기록에 구글 로그인 인증 코드(?code=...)가 남지 않도록 주소의 ? 뒤를 가린다.
+class HideAuthCodeFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            path = args[2]
+            if path.startswith("/auth/google/callback?"):
+                record.args = (*args[:2], "/auth/google/callback?[hidden]", *args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(HideAuthCodeFilter())
 
 # 1. 국가별 수도 데이터
 CAPITALS = {
@@ -273,6 +292,14 @@ async def login(credentials: LoginCredentials):
             raise HTTPException(
                 status_code=502,
                 detail="Supabase 인증 서버에서 올바르지 않은 응답을 받았습니다.",
+            )
+        # 로그인 성공만으로는 관리자가 아니다. 사용자가 바꿀 수 없는 app_metadata.role이 admin이어야 한다.
+        user = response_body.get("user")
+        app_metadata = user.get("app_metadata") if isinstance(user, dict) else None
+        if not isinstance(app_metadata, dict) or app_metadata.get("role") != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="관리자 권한이 없는 계정입니다.",
             )
         return {"authenticated": True}
 

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PAGE_GUTTER } from "@/components/site/page-container";
+import { GoogleUserMenu } from "@/components/site/google-user-menu";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { useAdminStore } from "@/lib/stores/admin-store";
 
@@ -85,6 +86,8 @@ export function SiteHeader() {
       </div>
 
       <div className="flex min-h-[60px] items-center justify-end gap-[22px] justify-self-end max-[480px]:min-h-0 max-[480px]:gap-3">
+        {/* 구글로 로그인했으면 이름과 로그아웃 버튼 (관리자 로그인과는 별개) */}
+        <GoogleUserMenu />
         {/* 로그인 상태일 때만 Log-out 버튼을 보여 준다. 로그인은 런처에서 들어간다. */}
         {loggedIn && (
           <Button
