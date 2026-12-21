@@ -2,8 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
-from spokes.titanic.app.use_cases.extract_interactor import ExtractInteractor
-from spokes.titanic.app.use_cases.titanic_interactor import TitanicInteractor
+from backend.spokes.titanic.app.services.extract_service import ExtractService
+from backend.spokes.titanic.app.services.titanic_service import TitanicService as LearningService
 
 client = TestClient(app)
 
@@ -28,7 +28,7 @@ def test_reports_error_when_train_data_is_unreadable(monkeypatch):
     def raise_os_error(self):
         raise FileNotFoundError("train.csv")
 
-    monkeypatch.setattr(ExtractInteractor, "extract_train_data", raise_os_error)
+    monkeypatch.setattr(ExtractService, "extract_train_data", raise_os_error)
     response = client.get("/titanic")
     assert response.status_code == 500
     assert response.json() == {
@@ -114,7 +114,7 @@ STRATEGY_NAMES = ["DecisionTree", "RandomForest", "LogisticRegression",
 
 @pytest.fixture
 def learning_service():
-    service = TitanicInteractor()
+    service = LearningService()
     service.preprocess()
     return service
 
@@ -155,7 +155,7 @@ def test_postprocessing_predicts_every_test_passenger(learning_service, strategy
 
 def test_learning_requires_preprocess():
     with pytest.raises(RuntimeError):
-        TitanicInteractor().learning()
+        LearningService().learning()
 
 
 def test_postprocessing_requires_selected_strategy(learning_service):

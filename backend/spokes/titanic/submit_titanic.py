@@ -4,13 +4,13 @@
 #   python -m spokes.titanic.submit_titanic
 from pathlib import Path
 
-from .app.use_cases.titanic_interactor import TitanicInteractor
+from .app.services.titanic_service import TitanicService
 
 SUBMISSION_PATH = Path(__file__).resolve().parent / "submission.csv"
 
 
 def create_submission() -> None:
-    service = TitanicInteractor()
+    service = TitanicService()
     service.preprocess()
 
     # 교차검증 정확도가 가장 높은 알고리즘을 고른다.

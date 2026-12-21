@@ -16,12 +16,12 @@ from pydantic import BaseModel, Field
 from spokes.Launcher.feature.controller.feature_controller import router as feature_router
 from spokes.Launcher.mail.service.mail_service import MailConfigError, MailSendError, MailService
 from spokes.admin.controller.admin_controller import router as admin_router
-from shared.auth.controller.auth_controller import router as auth_router
-from shared.auth.controller.google_auth_controller import router as google_auth_router
+from facade.auth.controller.auth_controller import router as auth_router
+from facade.auth.controller.google_auth_controller import router as google_auth_router
 from spokes.seoul.controller.cctv_controller import router as cctv_router
 from spokes.seoul.controller.crime_controller import router as crime_router
 from spokes.seoul.controller.seoul_controller import router as seoul_router
-from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+from backend.spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -76,7 +76,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-# 타이타닉 API (backend/spokes/titanic/adapter/inbound/api/v1/router)
+# 타이타닉 API (backend/spokes/titanic/controller)
 app.include_router(titanic_router)
 
 # 피처 작업 API (backend/spokes/Launcher/feature/controller)
@@ -91,10 +91,10 @@ app.include_router(seoul_router)
 # 서울 범죄 상관관계·유형별 히트맵 API (backend/spokes/seoul/controller)
 app.include_router(crime_router)
 
-# 관리자 구글 로그인 API - Supabase 경유 (backend/shared/auth/controller)
+# 관리자 구글 로그인 API - Supabase 경유 (backend/facade/auth/controller)
 app.include_router(google_auth_router)
 
-# 방문자 이메일/비밀번호 로그인·회원가입 API (backend/shared/auth/controller)
+# 방문자 이메일/비밀번호 로그인·회원가입 API (backend/facade/auth/controller)
 app.include_router(auth_router)
 
 # 관리자 메일 보내기·메일함 API (backend/spokes/admin/controller)
