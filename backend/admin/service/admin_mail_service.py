@@ -1,24 +1,27 @@
 import base64
 import binascii
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 
-from Launcher.login.service.google_auth_service import (
+from auth.service.google_auth_service import (
     GoogleAuthConfigError,
     GoogleAuthService,
     NotLoggedInError,
     SupabaseSession,
 )
-from Launcher.mail.model.send_email_model import SendEmailRequest, SendEmailResult
+from auth.service.auth_service import is_admin_email
+from admin.model.mailbox_model import MailboxResult, MailFolder
+from admin.model.send_email_model import SendEmailRequest, SendEmailResult
+from admin.service.gmail_service import GmailService, MailboxConfigError, MailboxLoginError, MailboxReadError
 from Launcher.mail.service.mail_service import MailConfigError, MailSendError, MailService
 
-# 관리자 메일 화면(/admin/mail-manager)에서 메일을 보낸다.
-# - 관리자 확인: 구글 로그인(Supabase) 쿠키의 메일이 관리자 메일과 같아야 한다. (화면 잠금만으로는 막을 수 없다)
+# 관리자 메일 화면(/admin/mail-manager)에서 메일을 보내고 읽는다.
+# - 관리자 확인: 로그인 쿠키의 메일이 관리자 메일과 같아야 한다. (화면 잠금만으로는 막을 수 없다)
 # - 발송: Resend(MailService, 보내는 주소 hello@meetmooai.com). 답장은 관리자 메일로 오도록 reply_to를 넣는다.
+# - 읽기: 관리자 메일의 Gmail 메일함(GmailService, 읽기 전용).
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 MAX_TOTAL_ATTACHMENT_BYTES = 3 * 1024 * 1024  # 홈페이지 문의와 같은 합계 3MB (Vercel 요청 크기 한도)
@@ -65,9 +68,9 @@ class AdminMailService:
         except GoogleAuthConfigError as error:
             raise AdminMailError(503, "서버에 Supabase 설정이 없습니다.") from error
         except NotLoggedInError as error:
-            raise AdminMailError(401, "구글 로그인이 필요합니다. 관리자 Gmail 계정으로 구글 로그인한 뒤 다시 시도해 주세요.") from error
-        if user.email.strip().lower() != self._admin_email:
-            raise AdminMailError(403, "관리자 Gmail 계정으로 구글 로그인한 경우에만 메일을 보낼 수 있습니다.")
+            raise AdminMailError(401, "관리자 로그인이 없거나 만료되었습니다. 다시 관리자 로그인한 뒤 시도해 주세요.") from error
+        if not is_admin_email(user.email):
+            raise AdminMailError(403, "관리자만 메일 기능을 쓸 수 있습니다. 관리자 계정으로 로그인해 주세요.")
         return AdminSession(email=self._admin_email, renewed=renewed)
 
     async def send(self, request: SendEmailRequest) -> SendEmailResult:
@@ -99,6 +102,17 @@ class AdminMailService:
             raise AdminMailError(502, str(error)) from error
         return SendEmailResult(sent=True, message_id=message_id)
 
+    async def list_mails(self, folder: MailFolder) -> MailboxResult:
+        """Read the newest mails of the admin's Gmail. Raise AdminMailError with a Korean message."""
+        try:
+            return await run_in_threadpool(GmailService(self._admin_email).list_mails, folder)
+        except MailboxConfigError as error:
+            raise AdminMailError(503, "Gmail 앱 비밀번호가 없습니다. backend/.env의 GMAIL_APP_PASSWORD를 설정해 주세요.") from error
+        except MailboxLoginError as error:
+            raise AdminMailError(502, "Gmail이 로그인을 거절했습니다. backend/.env의 GMAIL_APP_PASSWORD를 확인해 주세요.") from error
+        except MailboxReadError as error:
+            raise AdminMailError(502, "Gmail에서 메일을 읽지 못했습니다. 잠시 후 다시 시도해 주세요.") from error
+
     def _attachments(self, request: SendEmailRequest) -> list[dict[str, str]]:
         attachments: list[dict[str, str]] = []
         total_bytes = 0
@@ -118,8 +132,3 @@ class AdminMailService:
                 {"filename": filename, "content": base64.b64encode(content).decode("ascii"), "content_type": content_type}
             )
         return attachments
-
-
-def admin_email_from_env(default: str) -> str:
-    """ADMIN_EMAIL을 쓰고, 없으면 문의 메일 받는 주소(default)를 관리자 메일로 쓴다."""
-    return os.getenv("ADMIN_EMAIL", "").strip() or default

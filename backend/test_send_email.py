@@ -5,8 +5,8 @@ import resend
 from fastapi.testclient import TestClient
 
 import main
-from Launcher.login.model.login_model import GoogleUser
-from Launcher.login.service.google_auth_service import GoogleAuthService, NotLoggedInError
+from auth.model.auth_model import GoogleUser
+from auth.service.google_auth_service import GoogleAuthService, NotLoggedInError
 
 client = TestClient(main.app)
 ADMIN = "owner@test.com"
@@ -56,7 +56,7 @@ def test_sends_mail_as_admin_with_attachment(monkeypatch):
     assert mail["attachments"][0]["filename"] == "note.txt"
 
 
-def test_requires_google_login(monkeypatch):
+def test_requires_login(monkeypatch):
     login_as(monkeypatch, None)
 
     response = client.post("/send-email", json=VALID)

@@ -9,13 +9,14 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import Response
 
-from Launcher.login.model.login_model import GoogleUser
+from auth.model.auth_model import GoogleUser
 
 logger = logging.getLogger(__name__)
 
 # 브라우저는 프론트엔드 주소(/api/...)로만 백엔드를 부른다. 그래서 쿠키도 이 주소 기준으로 저장된다.
 # Supabase → Authentication → URL Configuration → Redirect URLs 에 CALLBACK_URL이 글자 그대로 있어야 한다.
-FRONTEND_URL = "http://localhost:5173"
+# 배포 서버에서는 환경변수 FRONTEND_URL에 홈페이지 주소를 넣는다. (예: https://www.meetmooai.com)
+FRONTEND_URL = os.getenv("FRONTEND_URL", "").strip().rstrip("/") or "http://localhost:5173"
 CALLBACK_URL = f"{FRONTEND_URL}/api/auth/google/callback"
 
 VERIFIER_COOKIE = "google_code_verifier"  # 로그인 시작~돌아오기 사이에만 쓰는 1회용 보안값(PKCE)
@@ -31,7 +32,7 @@ class GoogleAuthConfigError(Exception):
 
 
 class GoogleLoginError(Exception):
-    """구글 로그인을 끝내지 못했다. reason은 화면 안내용 짧은 코드(cancelled, failed)다."""
+    """구글 로그인을 끝내지 못했다. reason은 화면 안내용 짧은 코드(cancelled, failed, not_admin)다."""
 
     def __init__(self, reason: str):
         super().__init__(reason)
@@ -49,7 +50,8 @@ class SupabaseSession:
 
 
 # Supabase를 통해 구글 로그인을 처리한다. 토큰은 HttpOnly 쿠키에만 두고 응답·로그에 내보내지 않는다.
-# 구글 로그인은 관리자 권한과 관계없다. (관리자 확인은 main.py의 /auth/login이 app_metadata.role로 한다)
+# 구글 로그인은 관리자 전용이다. 관리자 메일인지는 google_auth_controller.py가 확인한다.
+# 쿠키와 로그인 확인·로그아웃은 방문자 로그인(auth_service.py)도 함께 쓴다.
 class GoogleAuthService:
 
     def __init__(self):
@@ -140,9 +142,9 @@ class GoogleAuthService:
             logger.warning("Supabase logout request failed")
 
     def login_result_url(self, reason: str | None) -> str:
-        """Where the browser goes after Google login: home on success, the login page with a short code on failure."""
+        """Where the browser goes after Google login: the admin page on success, the login page with a short code on failure."""
         if reason is None:
-            return FRONTEND_URL
+            return f"{FRONTEND_URL}/admin"
         return f"{FRONTEND_URL}/login?{urlencode({'google_error': reason})}"
 
     # --- 쿠키 ---

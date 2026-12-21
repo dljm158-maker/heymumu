@@ -8,29 +8,22 @@ import time
 from collections import deque
 from pathlib import Path
 
-import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from Launcher.feature.controller.feature_controller import router as feature_router
-from Launcher.login.controller.google_auth_controller import router as google_auth_router
-from Launcher.login.service.google_auth_service import ACCESS_COOKIE, REFRESH_COOKIE, GoogleAuthService
-from Launcher.mail.model.send_email_model import SendEmailRequest, SendEmailResult
-from Launcher.mail.service.admin_mail_service import AdminMailError, AdminMailService, admin_email_from_env
 from Launcher.mail.service.mail_service import MailConfigError, MailSendError, MailService
+from admin.controller.admin_controller import router as admin_router
+from auth.controller.auth_controller import router as auth_router
+from auth.controller.google_auth_controller import router as google_auth_router
 from seoul.controller.cctv_controller import router as cctv_router
 from seoul.controller.crime_controller import router as crime_router
 from seoul.controller.seoul_controller import router as seoul_router
 from titanic.controller.titanic_controller import router as titanic_router
 
 load_dotenv(Path(__file__).with_name(".env"))
-
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
-SUPABASE_API_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv(
-    "SUPABASE_ANON_KEY", ""
-)
 
 # 문의 메일 받는 주소 (backend/.env). 발송은 Resend(Launcher/mail/service/mail_service.py)로 한다.
 CONTACT_RECIPIENT = os.getenv("CONTACT_RECIPIENT", "dljm158@gmail.com")
@@ -98,8 +91,14 @@ app.include_router(seoul_router)
 # 서울 범죄 상관관계·유형별 히트맵 API (backend/seoul/controller)
 app.include_router(crime_router)
 
-# 구글 로그인 API - Supabase 경유 (backend/Launcher/login/controller)
+# 관리자 구글 로그인 API - Supabase 경유 (backend/auth/controller)
 app.include_router(google_auth_router)
+
+# 방문자 이메일/비밀번호 로그인·회원가입 API (backend/auth/controller)
+app.include_router(auth_router)
+
+# 관리자 메일 보내기·메일함 API (backend/admin/controller)
+app.include_router(admin_router)
 
 
 # 서버 접속 기록에 구글 로그인 인증 코드(?code=...)가 남지 않도록 주소의 ? 뒤를 가린다.
@@ -114,11 +113,6 @@ class HideAuthCodeFilter(logging.Filter):
 
 
 logging.getLogger("uvicorn.access").addFilter(HideAuthCodeFilter())
-
-class LoginCredentials(BaseModel):
-    email: str
-    password: str
-
 
 class ContactAttachment(BaseModel):
     filename: str = Field(min_length=1, max_length=200)
@@ -203,103 +197,3 @@ def send_contact_mail(contact: ContactMessage):
     except MailSendError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
     return {"sent": True}
-
-
-# Supabase 이메일/비밀번호 로그인
-@app.post("/auth/login")
-async def login(credentials: LoginCredentials):
-    if not SUPABASE_URL or not SUPABASE_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="서버에 Supabase URL과 publishable/anon key를 설정해 주세요.",
-        )
-
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.post(
-                f"{SUPABASE_URL}/auth/v1/token",
-                params={"grant_type": "password"},
-                headers={"apikey": SUPABASE_API_KEY},
-                json={
-                    "email": credentials.email,
-                    "password": credentials.password,
-                },
-            )
-    except httpx.TimeoutException as error:
-        raise HTTPException(
-            status_code=504,
-            detail="Supabase 인증 요청 시간이 초과되었습니다.",
-        ) from error
-    except httpx.RequestError as error:
-        raise HTTPException(
-            status_code=502,
-            detail="Supabase 인증 서버에 연결할 수 없습니다.",
-        ) from error
-
-    try:
-        response_body = response.json()
-    except ValueError:
-        response_body = {}
-
-    if response.is_success:
-        if not isinstance(response_body, dict) or not response_body.get(
-            "access_token"
-        ):
-            raise HTTPException(
-                status_code=502,
-                detail="Supabase 인증 서버에서 올바르지 않은 응답을 받았습니다.",
-            )
-        # 로그인 성공만으로는 관리자가 아니다. 사용자가 바꿀 수 없는 app_metadata.role이 admin이어야 한다.
-        user = response_body.get("user")
-        app_metadata = user.get("app_metadata") if isinstance(user, dict) else None
-        if not isinstance(app_metadata, dict) or app_metadata.get("role") != "admin":
-            raise HTTPException(
-                status_code=403,
-                detail="관리자 권한이 없는 계정입니다.",
-            )
-        return {"authenticated": True}
-
-    # Supabase는 오류 코드를 error_code에, 문구를 msg에 담는다. (code에는 숫자 HTTP 상태가 온다)
-    # 예전 형식(code/message 문자열)도 함께 읽는다.
-    body = response_body if isinstance(response_body, dict) else {}
-    error_code = body.get("error_code") or body.get("code") or ""
-    error_message = body.get("msg") or body.get("message") or ""
-
-    if error_code == "invalid_credentials" or (
-        isinstance(error_message, str)
-        and error_message.lower() == "invalid login credentials"
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail="이메일 또는 비밀번호가 올바르지 않습니다.",
-        )
-
-    if error_code == "email_not_confirmed":
-        raise HTTPException(
-            status_code=403,
-            detail="이메일 인증을 완료한 뒤 로그인해 주세요.",
-        )
-
-    if response.status_code == 429:
-        raise HTTPException(
-            status_code=429,
-            detail="로그인 시도가 많습니다. 잠시 후 다시 시도해 주세요.",
-        )
-
-    raise HTTPException(
-        status_code=502,
-        detail=f"Supabase 인증 요청이 실패했습니다. (HTTP {response.status_code})",
-    )
-
-
-# 관리자 메일 화면(/admin/mail-manager)의 '보내기'. 관리자 확인 → Resend 발송은 AdminMailService가 한다.
-@app.post("/send-email", response_model=SendEmailResult)
-async def send_email(payload: SendEmailRequest, request: Request, response: Response):
-    service = AdminMailService(admin_email_from_env(CONTACT_RECIPIENT))
-    try:
-        admin = await service.require_admin(request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE))
-        if admin.renewed is not None:
-            GoogleAuthService().set_session_cookies(response, admin.renewed)
-        return await service.send(payload)
-    except AdminMailError as error:
-        raise HTTPException(status_code=error.status_code, detail=error.message) from error
