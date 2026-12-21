@@ -4,6 +4,8 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from controller.saju_controller import router as saju_router
+
 # 서버의 출입문. Vercel은 이 'app'을 찾아서 실행한다.
 app = FastAPI(title="Saju API")
 
@@ -36,3 +38,6 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+
+# 사주 API (persona/controller)
+app.include_router(saju_router)
