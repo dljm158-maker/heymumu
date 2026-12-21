@@ -48,6 +48,8 @@ const EMPTY_DRAFT: Draft = { to: "", subject: "", body: "", files: [] };
 
 const frameClass = "border border-[#333] dark:border-[#6a6e86]";
 const paneClass = cn("min-w-0 bg-white dark:bg-[#181a26]", frameClass);
+// 메일 길이와 관계없이 목록과 읽기 칸의 높이를 같게 둔다. 넘치는 내용은 칸 안에서 스크롤한다. (휴대폰은 내용에 맞춘다)
+const paneHeightClass = "h-[75vh] min-h-[480px] max-[700px]:h-auto max-[700px]:min-h-0";
 const paneTitleClass = "border-b border-[#333] px-4 py-3 text-[16px] font-bold dark:border-[#6a6e86]";
 const inputClass = "h-11 rounded-none border-[#555] text-[15px] md:text-[15px] dark:border-[#6a6e86] dark:bg-[#1e2030]";
 
@@ -202,7 +204,7 @@ export function MailWorkspace() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-[1500px] px-8 pt-7 pb-10 text-[#333] dark:text-foreground max-[900px]:px-4">
+    <main className="mx-auto min-h-screen w-full max-w-[1344px] px-8 pt-7 pb-10 text-[#333] dark:text-foreground max-[900px]:px-4">
       <Link
         className="inline-flex items-center gap-1.5 text-[15px] font-[650] text-[#586273] hover:text-inherit hover:underline dark:text-[#a3a7ba]"
         href="/admin"
@@ -266,7 +268,7 @@ export function MailWorkspace() {
         </nav>
 
         {/* 메일 목록 */}
-        <section aria-label="메일 목록" className={cn(paneClass, "max-[1100px]:row-span-1")}>
+        <section aria-label="메일 목록" className={cn(paneClass, paneHeightClass, "flex flex-col")}>
           <div className={cn(paneTitleClass, "flex items-center justify-between gap-2")}>
             <h2>
               {FOLDERS.find((item) => item.id === folder)?.label}
@@ -296,7 +298,7 @@ export function MailWorkspace() {
           ) : mails.length === 0 ? (
             <p className="px-4 py-10 text-center text-[14px] text-[#6b7280] dark:text-[#a3a7ba]">메일이 없습니다.</p>
           ) : (
-            <ul className="max-h-[70vh] overflow-y-auto">
+            <ul className="min-h-0 flex-1 overflow-y-auto max-[700px]:max-h-[70vh]">
               {mails.map((mail) => {
                 const active = mail.id === selected?.id && !composing;
                 const person = folder === "inbox" ? mail.from_name : mail.to_email || "(받는 사람 없음)";
@@ -330,10 +332,10 @@ export function MailWorkspace() {
         {/* 읽기 또는 쓰기 */}
         <section
           aria-label={composing ? "메일 쓰기" : "메일 읽기"}
-          className={cn(paneClass, "max-[1100px]:col-span-full")}
+          className={cn(paneClass, paneHeightClass, "overflow-y-auto max-[1100px]:col-span-full")}
         >
           {composing ? (
-            <form className="flex h-full flex-col" noValidate onSubmit={handleSend}>
+            <form className="flex min-h-full flex-col" noValidate onSubmit={handleSend}>
               <div className="flex items-center justify-between border-b border-[#333] px-4 py-2 dark:border-[#6a6e86]">
                 <h2 className="text-[16px] font-bold">새 메일</h2>
                 <Button aria-label="쓰기 닫기" onClick={() => setComposing(false)} size="icon" type="button" variant="ghost">
@@ -436,7 +438,7 @@ export function MailWorkspace() {
                   {selected.from_name} &lt;{selected.from_email}&gt; → {selected.to_email || "(받는 사람 없음)"} · {formatDate(selected.received_at)}
                 </p>
               </div>
-              <p className="max-h-[65vh] flex-1 overflow-y-auto px-5 py-4 text-[15px] leading-relaxed break-words whitespace-pre-line">
+              <p className="min-h-0 flex-1 overflow-y-auto max-[700px]:max-h-[65vh] px-5 py-4 text-[15px] leading-relaxed break-words whitespace-pre-line">
                 {selected.body || "(글 내용이 없는 메일입니다. 첨부파일이나 이미지는 Gmail에서 확인해 주세요.)"}
               </p>
               {folder === "inbox" && (
