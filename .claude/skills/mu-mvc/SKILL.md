@@ -1,6 +1,6 @@
 ---
 name: mu-mvc
-description: "백엔드에 새 기능의 MVC 폴더와 빈 data 폴더, __init__ 까지만 있는 뼈대 파일을 만드는 명령어"
+description: "백엔드에 새 기능의 MVC 폴더(controller, model, service)와 __init__ 까지만 있는 뼈대 파일을 만드는 명령어"
 argument-hint: "<기능 이름> (예: cctv)"
 disable-model-invocation: true
 ---
@@ -25,7 +25,6 @@ disable-model-invocation: true
 backend/{{feature}}/
   controller/
     {{feature}}_controller.py
-  data/                       (빈 폴더)
   model/
     __init__.py               (빈 파일)
     {{feature}}_model.py
@@ -77,7 +76,7 @@ class {{Feature}}Service:
 ## 필수 규칙 (MUST)
 
 - `__init__.py`는 `model`과 `service`에만 만든다. `controller`에는 만들지 않는다.
-- `data`는 빈 폴더로 만든다. 안에 아무 파일도 넣지 않는다. 이미 있으면 내용을 건드리지 않는다.
+- 폴더는 `controller`, `model`, `service` 세 개만 만든다.
 - 클래스는 반드시(MUST) `__init__`까지만 만든다. 메서드, 필드, API 주소, 예시 데이터를 추가하지 않는다.
 - 같은 이름의 파일이 이미 있으면 덮어쓰지 않고 사용자에게 묻는다.
 - `backend/main.py`에 라우터를 등록하지 않는다. 연결 방법만 알려준다.
