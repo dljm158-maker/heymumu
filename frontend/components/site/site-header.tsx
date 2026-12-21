@@ -2,10 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LayoutGrid, UserRound } from "lucide-react";
-import { apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +13,7 @@ import { PAGE_GUTTER } from "@/components/site/page-container";
 import { GoogleUserMenu } from "@/components/site/google-user-menu";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { isAdminPath, useAdminStore } from "@/lib/stores/admin-store";
+import { useAdminLogout } from "@/lib/use-admin-logout";
 
 // 런처 안의 바로가기 아이콘. 새 아이콘은 이 목록 끝에 추가한다.
 const SHORTCUTS = [
@@ -28,9 +28,8 @@ const loginButtonClass =
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const router = useRouter();
   const unlocked = useAdminStore((state) => state.unlocked);
-  const lock = useAdminStore((state) => state.lock);
+  const { logOut, failed: logoutFailed } = useAdminLogout();
   const loggedIn = isAdminPath(pathname) && unlocked;
   const [launcherOpen, setLauncherOpen] = useState(false);
 
@@ -87,20 +86,15 @@ export function SiteHeader() {
       </div>
 
       <div className="flex min-h-[60px] items-center justify-end gap-[22px] justify-self-end max-[480px]:min-h-0 max-[480px]:gap-3">
-        {/* 구글로 로그인했으면 이름과 로그아웃 버튼 (관리자 로그인과는 별개) */}
-        <GoogleUserMenu />
-        {/* 로그인 상태일 때만 Log-out 버튼을 보여 준다. 로그인은 런처에서 들어간다. */}
+        {/* 로그인했으면 이름과 로그아웃 버튼. 관리자 화면에서는 아래 Log-out 버튼만 보여 준다. */}
+        {!isAdminPath(pathname) && <GoogleUserMenu />}
+        {/* 관리자 화면이 열려 있을 때만 Log-out 버튼을 보여 준다. 로그인은 런처에서 들어간다. */}
         {loggedIn && (
           <Button
             className={loginButtonClass}
-            onClick={() => {
-              // 백엔드의 관리자 쿠키도 지운다. 실패해도 화면 잠금은 그대로 한다.
-              void fetch(apiUrl("/auth/admin-logout"), { method: "POST" }).catch(() => undefined);
-              lock();
-              router.push("/");
-            }}
+            onClick={logOut}
           >
-            Log-out
+            {logoutFailed ? "다시 시도" : "Log-out"}
           </Button>
         )}
         <Popover onOpenChange={setLauncherOpen} open={launcherOpen}>

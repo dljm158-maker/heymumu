@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getGoogleUser, logoutGoogle } from "@/lib/google-auth-api";
 import type { GoogleUser } from "@/lib/google-auth-api";
 
-// 구글로 로그인한 사람의 이름과 로그아웃 버튼. 로그인 상태는 백엔드 쿠키로 유지되므로 새로고침해도 다시 불러온다.
-// 관리자 권한과는 관계없다.
+// 로그인한 사람(방문자 또는 관리자)의 이름과 로그아웃 버튼. 로그인 상태는 백엔드 쿠키로 유지되므로 새로고침해도 다시 불러온다.
+// 관리자에게만 관리자 화면으로 가는 링크를 보여 준다.
 export function GoogleUserMenu() {
   const [user, setUser] = useState<GoogleUser | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -40,6 +41,11 @@ export function GoogleUserMenu() {
 
   return (
     <div className="flex items-center gap-2 max-[480px]:gap-1.5">
+      {user.is_admin && (
+        <Link className="text-[15px] font-semibold underline underline-offset-4 max-[480px]:text-[13px]" href="/admin">
+          관리자
+        </Link>
+      )}
       <span className="max-w-[160px] truncate text-[15px] font-semibold max-[480px]:max-w-[72px] max-[480px]:text-[13px]" title={user.email}>
         {user.name}님
       </span>

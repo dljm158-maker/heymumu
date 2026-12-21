@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
-// 관리자 화면 접근 상태. 로그인 성공 직후에만 /admin을 보여 주고,
-// /admin(과 그 아래 /admin/... 화면)을 떠나거나 새로고침하면 다시 로그인해야 한다(저장하지 않는다).
+// 관리자 화면 접근 상태. AdminGuard가 백엔드에서 관리자임을 확인하면 연다.
+// /admin(과 그 아래 /admin/... 화면)을 떠나거나 새로고침하면 닫히고, 다시 들어올 때 백엔드에 다시 확인한다(저장하지 않는다).
 type AdminState = {
   unlocked: boolean;
   unlock: () => void;
