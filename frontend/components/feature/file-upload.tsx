@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { apiUrl, hasErrorDetail } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,20 @@ const ACCEPTED_EXTENSIONS = [".csv", ".xlsx", ".xls"];
 // 백엔드 feature_model.py의 UPLOAD_MAX_FILES, feature_service.py의 UPLOAD_MAX_FILE_BYTES와 같다.
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+// 타이타닉 train.csv와 test.csv에 모두 있는 열. 이 열이 다 있으면 타이타닉 데이터로 본다.
+const TITANIC_COLUMNS = [
+  "PassengerId",
+  "Pclass",
+  "Name",
+  "Sex",
+  "Age",
+  "SibSp",
+  "Parch",
+  "Ticket",
+  "Fare",
+  "Cabin",
+  "Embarked",
+];
 
 // POST /feature/upload 응답 (백엔드 FileSummary, UploadResult와 같은 모양)
 type FileSummary = {
@@ -92,6 +107,10 @@ function isFileRows(value: unknown): value is FileRows {
   );
 }
 
+function isTitanicFile(summary: FileSummary): boolean {
+  return TITANIC_COLUMNS.every((column) => summary.columns.includes(column));
+}
+
 // 값이 모두 숫자인 열은 자릿수를 비교하기 쉽게 오른쪽으로 맞춘다.
 function isNumericColumn(rows: FileRows["rows"], column: string): boolean {
   const values = rows.map((row) => row[column]).filter((value) => value !== null);
@@ -100,7 +119,9 @@ function isNumericColumn(rows: FileRows["rows"], column: string): boolean {
 
 // 파일 업로드: CSV·엑셀 파일을 끌어다 놓거나 고르면 바로 백엔드로 보내
 // backend/spokes/Launcher/feature/data에 저장하고, 백엔드가 읽은 요약을 보여 준다. 같은 이름의 파일은 덮어쓴다.
+// 타이타닉 데이터를 올리면 표 대신 타이타닉 화면(/titanic)으로 이동한다.
 export function FileUpload() {
+  const router = useRouter();
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -172,6 +193,10 @@ export function FileUpload() {
         return;
       }
       uploadSucceeded = true;
+      if (responseBody.files.some(isTitanicFile)) {
+        router.push("/titanic");
+        return;
+      }
       const uploadedFiles = await Promise.all(
         responseBody.files.map(async (summary): Promise<UploadedFile> => {
           const rowsResponse = await fetch(ROWS_API_URL, {
