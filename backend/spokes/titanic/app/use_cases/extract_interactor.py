@@ -1,8 +1,6 @@
 import csv
 from pathlib import Path
 
-from spokes.titanic.app.ports.input.extract_use_case import ExtractUseCase
-
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"  # spokes/titanic/data
 TRAIN_CSV_PATH = DATA_DIR / "train.csv"
 TEST_CSV_PATH = DATA_DIR / "test.csv"
@@ -18,7 +16,7 @@ def read_train() -> list[dict[str, str]]:
     return read_csv(TRAIN_CSV_PATH.name)
 
 
-class ExtractInteractor(ExtractUseCase):
+class ExtractService():
     
     def __init__(self):
         pass
@@ -55,4 +53,4 @@ class ExtractInteractor(ExtractUseCase):
 
 
 if __name__ == "__main__":
-    data = ExtractInteractor().extract_train_data()
+    data = ExtractService().extract_train_data()

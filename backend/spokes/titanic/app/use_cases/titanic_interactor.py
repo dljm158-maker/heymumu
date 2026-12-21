@@ -5,8 +5,7 @@ import csv
 import pandas as pd
 
 from ...domain.entities.titanic_model import TitanicModel
-from spokes.titanic.app.ports.input.titanic_use_case import TitanicUseCase
-from .extract_interactor import read_train, read_csv
+from .extract_service import read_train, read_csv
 
 from ...domain.strategy.learning_strategy import LearningStrategy
 from ...domain.strategy.decision_tree_strategy import DecisionTreeStrategy
@@ -18,7 +17,7 @@ from ...domain.strategy.svm_strategy import SvmStrategy
 from ...domain.strategy.xgboost_strategy import XgboostStrategy
 
 
-class TitanicInteractor(TitanicUseCase):
+class TitanicService:
     """Context: organizes the workflow and delegates algorithms to strategies."""
 
     FEATURE_COLUMNS = [
@@ -146,7 +145,7 @@ class TitanicInteractor(TitanicUseCase):
 @lru_cache(maxsize=1)
 def get_model_scores() -> dict:
     """Score every strategy once per server process and reuse the result."""
-    service = TitanicInteractor()
+    service = TitanicService()
     service.preprocess()
     ranked = sorted(service.learning().items(), key=lambda item: item[1], reverse=True)
     return {
