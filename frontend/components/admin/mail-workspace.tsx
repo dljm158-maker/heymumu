@@ -1,18 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, FileText, Inbox, Paperclip, PenSquare, Reply, Send, X } from "lucide-react";
+import { ArrowLeft, FileText, Inbox, Paperclip, PenSquare, RefreshCw, Reply, Send, X } from "lucide-react";
+import { getMailbox } from "@/lib/admin-mail-api";
+import type { MailboxResult, MailFolder, MailItem } from "@/lib/admin-mail-api";
 import { apiUrl, hasErrorDetail } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AgentAvatar } from "@/components/admin/agent-sprite";
+import { AgentAvatar } from "@/components/admin/agent-avatar";
 import { readAsBase64 } from "@/components/site/contact-dialog";
-import { findAdminAgent } from "@/lib/admin-agents";
+import { findAgent } from "@/lib/agents.config";
 
 // 보내는 주소 (지금 동작하는 Resend 발신 주소와 같다)
 const SENDER = "hello@meetmooai.com";
@@ -22,65 +24,10 @@ const MAX_TOTAL_BYTES = 3 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".txt", ".doc", ".docx", ".hwp"];
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-type Folder = "inbox" | "sent" | "drafts";
+// 폴더 하나를 불러온 결과. 아직 없으면 불러오는 중이다.
+type FolderState = { status: "ready"; mailbox: MailboxResult } | { status: "error"; message: string };
 
-// 메일 한 통. Gmail을 연결하면 백엔드 응답(같은 키)으로 바꾼다.
-type MailItem = {
-  id: string;
-  folder: Folder;
-  from_name: string;
-  from_email: string;
-  to_email: string;
-  subject: string;
-  body: string;
-  received_at: string;
-};
-
-// 화면 구성을 보여 주기 위한 예시 메일. 실제 메일이 아니다.
-const SAMPLE_MAILS: MailItem[] = [
-  {
-    id: "sample-1",
-    folder: "inbox",
-    from_name: "김민지",
-    from_email: "minji@example.com",
-    to_email: SENDER,
-    subject: "협업 제안드립니다",
-    body: "안녕하세요, Hey MUMU 사이트를 보고 연락드립니다.\n데이터 시각화 협업에 관심이 있으신지 여쭤보고 싶습니다.",
-    received_at: "12/18 14:20",
-  },
-  {
-    id: "sample-2",
-    folder: "inbox",
-    from_name: "박서준",
-    from_email: "seojun@example.com",
-    to_email: SENDER,
-    subject: "사이트 문의: 로그인이 안 돼요",
-    body: "구글 로그인 버튼을 눌렀는데 다시 메인 화면으로 돌아옵니다.\n확인 부탁드립니다.",
-    received_at: "12/17 09:05",
-  },
-  {
-    id: "sample-3",
-    folder: "inbox",
-    from_name: "홈페이지 문의",
-    from_email: "visitor@example.com",
-    to_email: SENDER,
-    subject: "[MeetMooai] 홈페이지 문의",
-    body: "회신 이메일: visitor@example.com\n\nCCTV 배분 결과를 내려받을 수 있나요?",
-    received_at: "12/16 21:47",
-  },
-  {
-    id: "sample-4",
-    folder: "sent",
-    from_name: "Hey MUMU",
-    from_email: SENDER,
-    to_email: "seojun@example.com",
-    subject: "Re: 사이트 문의: 로그인이 안 돼요",
-    body: "안녕하세요, 알려 주셔서 감사합니다.\n지금 확인 중이며 고쳐지면 다시 연락드리겠습니다.",
-    received_at: "12/17 10:12",
-  },
-];
-
-const FOLDERS: { id: Folder; label: string; icon: typeof Inbox }[] = [
+const FOLDERS: { id: MailFolder; label: string; icon: typeof Inbox }[] = [
   { id: "inbox", label: "받은편지함", icon: Inbox },
   { id: "sent", label: "보낸편지함", icon: Send },
   { id: "drafts", label: "임시보관함", icon: FileText },
@@ -109,29 +56,57 @@ function extensionOf(name: string): string {
   return dot < 0 ? "" : name.slice(dot).toLowerCase();
 }
 
+// 백엔드가 준 ISO 시각을 화면용으로 바꾼다. (예: 12/18 14:20)
+function formatDate(value: string): string {
+  const date = new Date(value);
+  const two = (part: number) => String(part).padStart(2, "0");
+  const year = date.getFullYear() === new Date().getFullYear() ? "" : `${date.getFullYear()}/`;
+  return `${year}${two(date.getMonth() + 1)}/${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
 function formatBytes(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`;
 }
 
 // /admin/mail-manager: 메일 관리자의 메일함과 메일 쓰기 화면.
-// 메일함은 아직 예시 메일이다. 보내기는 백엔드 POST /send-email(관리자 확인 후 Resend 발송)로 실제로 보낸다.
+// 메일함은 백엔드 GET /mails(관리자 확인 후 Gmail 읽기 전용)로 실제 메일을 읽는다. 보내기는 백엔드 POST /send-email(관리자 확인 후 Resend 발송)로 실제로 보낸다.
 export function MailWorkspace() {
-  const agent = findAdminAgent("mail-manager");
-  const [folder, setFolder] = useState<Folder>("inbox");
-  const [selectedId, setSelectedId] = useState<string | null>("sample-1");
+  const agent = findAgent("mail-manager");
+  const [folder, setFolder] = useState<MailFolder>("inbox");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [folders, setFolders] = useState<Partial<Record<MailFolder, FolderState>>>({});
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [notice, setNotice] = useState<Notice>(null);
   const [sending, setSending] = useState(false);
 
-  const mails = SAMPLE_MAILS.filter((mail) => mail.folder === folder);
-  const selected = SAMPLE_MAILS.find((mail) => mail.id === selectedId && mail.folder === folder) ?? null;
+  const current = folders[folder];
+  const mails = current?.status === "ready" ? current.mailbox.mails : [];
+  const selected = mails.find((mail) => mail.id === selectedId) ?? mails[0] ?? null;
   const totalBytes = draft.files.reduce((sum, file) => sum + file.size, 0);
 
-  function openFolder(next: Folder) {
+  // 아직 불러오지 않은 폴더만 읽는다. 새로고침은 결과를 지워 다시 읽게 한다.
+  useEffect(() => {
+    if (current) return;
+    let ignore = false;
+    getMailbox(folder)
+      .then((mailbox): FolderState => ({ status: "ready", mailbox }))
+      .catch((error: unknown): FolderState => ({
+        status: "error",
+        message: error instanceof Error ? error.message : "메일을 불러오지 못했습니다.",
+      }))
+      .then((result) => {
+        if (!ignore) setFolders((previous) => ({ ...previous, [folder]: result }));
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [folder, current]);
+
+  function openFolder(next: MailFolder) {
     setFolder(next);
     setComposing(false);
-    setSelectedId(SAMPLE_MAILS.find((mail) => mail.folder === next)?.id ?? null);
+    setSelectedId(null);
   }
 
   function startCompose(initial: Draft = EMPTY_DRAFT) {
@@ -142,9 +117,9 @@ export function MailWorkspace() {
 
   function replyTo(mail: MailItem) {
     startCompose({
-      to: mail.from_email,
+      to: mail.reply_to_email,
       subject: mail.subject.startsWith("Re: ") ? mail.subject : `Re: ${mail.subject}`,
-      body: `\n\n---\n${mail.received_at} ${mail.from_name} <${mail.from_email}> 님이 쓴 메일:\n${mail.body}`,
+      body: `\n\n---\n${formatDate(mail.received_at)} ${mail.from_name} <${mail.from_email}> 님이 쓴 메일:\n${mail.body}`,
       files: [],
     });
   }
@@ -238,8 +213,8 @@ export function MailWorkspace() {
 
       <header className="mt-5 flex flex-wrap items-center gap-4">
         {agent && (
-          <span className="grid size-14 flex-none place-items-center bg-[#15161f]">
-            <AgentAvatar className="h-12 w-10" look={agent.look} />
+          <span className="grid size-14 flex-none place-items-center overflow-hidden bg-[#e4e8f0] dark:bg-[#2a2d40]">
+            <AgentAvatar className="size-full" look={agent.look} />
           </span>
         )}
         <div className="min-w-0 flex-1">
@@ -248,14 +223,13 @@ export function MailWorkspace() {
             보내는 주소 <b className="font-[650] text-inherit">{SENDER}</b>
           </p>
         </div>
-        <span className="border border-[#d9a400] px-3 py-1.5 text-[13px] font-bold text-[#8a6a00] dark:border-[#ffd166] dark:text-[#ffd166]">
-          메일함은 예시 · 보내기는 실제 발송
-        </span>
       </header>
 
-      <p className="mt-4 bg-[#fff8e1] px-4 py-2.5 text-[14px] text-[#6b5400] dark:bg-[#2a2614] dark:text-[#ffd166]">
-        아래 메일함은 화면 구성을 보여 주는 <b>예시</b>입니다. <b>보내기</b>를 누르면 실제로 메일이 발송됩니다.
-      </p>
+      {folder === "sent" && (
+        <p className="mt-4 bg-[#fff8e1] px-4 py-2.5 text-[14px] text-[#6b5400] dark:bg-[#2a2614] dark:text-[#ffd166]">
+          Gmail에서 보낸 메일입니다. 이 화면의 <b>보내기</b>로 보낸 메일은 Gmail을 거치지 않아 여기에 나오지 않습니다.
+        </p>
+      )}
 
       <div className="mt-4 grid grid-cols-[200px_minmax(260px,360px)_minmax(0,1fr)] items-stretch gap-4 max-[1100px]:grid-cols-[180px_minmax(0,1fr)] max-[700px]:grid-cols-1">
         {/* 폴더 */}
@@ -268,7 +242,7 @@ export function MailWorkspace() {
           </Button>
           {FOLDERS.map((item) => {
             const Icon = item.icon;
-            const count = SAMPLE_MAILS.filter((mail) => mail.folder === item.id).length;
+            const state = folders[item.id];
             const active = folder === item.id && !composing;
             return (
               <button
@@ -283,7 +257,9 @@ export function MailWorkspace() {
               >
                 <Icon aria-hidden="true" className="size-4" />
                 <span className="flex-1">{item.label}</span>
-                <span className="text-[13px] text-[#6b7280] tabular-nums dark:text-[#a3a7ba]">{count}</span>
+                <span className="text-[13px] text-[#6b7280] tabular-nums dark:text-[#a3a7ba]">
+                  {state?.status === "ready" ? state.mailbox.total_count.toLocaleString("ko-KR") : ""}
+                </span>
               </button>
             );
           })}
@@ -291,14 +267,39 @@ export function MailWorkspace() {
 
         {/* 메일 목록 */}
         <section aria-label="메일 목록" className={cn(paneClass, "max-[1100px]:row-span-1")}>
-          <h2 className={paneTitleClass}>{FOLDERS.find((item) => item.id === folder)?.label}</h2>
-          {mails.length === 0 ? (
+          <div className={cn(paneTitleClass, "flex items-center justify-between gap-2")}>
+            <h2>
+              {FOLDERS.find((item) => item.id === folder)?.label}
+              {mails.length > 0 && (
+                <span className="ml-2 text-[12px] font-normal text-[#6b7280] dark:text-[#a3a7ba]">최근 {mails.length}통</span>
+              )}
+            </h2>
+            <Button
+              aria-label="메일 새로고침"
+              className="-my-1.5"
+              disabled={!current}
+              onClick={() => setFolders((previous) => ({ ...previous, [folder]: undefined }))}
+              size="icon"
+              variant="ghost"
+            >
+              <RefreshCw aria-hidden="true" className={cn(!current && "animate-spin")} />
+            </Button>
+          </div>
+          {!current ? (
+            <p className="px-4 py-10 text-center text-[14px] text-[#6b7280] dark:text-[#a3a7ba]" role="status">
+              메일을 불러오는 중입니다.
+            </p>
+          ) : current.status === "error" ? (
+            <p className="m-3 bg-[#fff4f4] px-3 py-2 text-[14px] break-words text-[#b42318] dark:bg-[#3a1d22] dark:text-[#ff9a9a]" role="alert">
+              {current.message}
+            </p>
+          ) : mails.length === 0 ? (
             <p className="px-4 py-10 text-center text-[14px] text-[#6b7280] dark:text-[#a3a7ba]">메일이 없습니다.</p>
           ) : (
-            <ul>
+            <ul className="max-h-[70vh] overflow-y-auto">
               {mails.map((mail) => {
-                const active = mail.id === selectedId && !composing;
-                const person = folder === "sent" ? mail.to_email : mail.from_name;
+                const active = mail.id === selected?.id && !composing;
+                const person = folder === "inbox" ? mail.from_name : mail.to_email || "(받는 사람 없음)";
                 return (
                   <li className="border-b border-[#ddd] last:border-b-0 dark:border-[#2f3247]" key={mail.id}>
                     <button
@@ -314,10 +315,10 @@ export function MailWorkspace() {
                     >
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-[15px] font-bold">{person}</span>
-                        <span className="flex-none text-[12px] text-[#6b7280] dark:text-[#a3a7ba]">{mail.received_at}</span>
+                        <span className="flex-none text-[12px] text-[#6b7280] dark:text-[#a3a7ba]">{formatDate(mail.received_at)}</span>
                       </span>
-                      <span className="truncate text-[14px]">{mail.subject}</span>
-                      <span className="truncate text-[13px] text-[#6b7280] dark:text-[#a3a7ba]">{mail.body.replace(/\n/g, " ")}</span>
+                      <span className="truncate text-[14px]">{mail.subject || "(제목 없음)"}</span>
+                      <span className="truncate text-[13px] text-[#6b7280] dark:text-[#a3a7ba]">{mail.body.slice(0, 200).replace(/\s+/g, " ")}</span>
                     </button>
                   </li>
                 );
@@ -430,12 +431,14 @@ export function MailWorkspace() {
           ) : selected ? (
             <article className="flex h-full flex-col">
               <div className="border-b border-[#333] px-5 py-4 dark:border-[#6a6e86]">
-                <h2 className="text-[20px] font-bold">{selected.subject}</h2>
-                <p className="mt-2 text-[14px] text-[#586273] dark:text-[#a3a7ba]">
-                  {selected.from_name} &lt;{selected.from_email}&gt; → {selected.to_email} · {selected.received_at}
+                <h2 className="text-[20px] font-bold break-words">{selected.subject || "(제목 없음)"}</h2>
+                <p className="mt-2 text-[14px] break-words text-[#586273] dark:text-[#a3a7ba]">
+                  {selected.from_name} &lt;{selected.from_email}&gt; → {selected.to_email || "(받는 사람 없음)"} · {formatDate(selected.received_at)}
                 </p>
               </div>
-              <p className="flex-1 px-5 py-4 text-[15px] leading-relaxed whitespace-pre-line">{selected.body}</p>
+              <p className="max-h-[65vh] flex-1 overflow-y-auto px-5 py-4 text-[15px] leading-relaxed break-words whitespace-pre-line">
+                {selected.body || "(글 내용이 없는 메일입니다. 첨부파일이나 이미지는 Gmail에서 확인해 주세요.)"}
+              </p>
               {folder === "inbox" && (
                 <div className="border-t border-[#ddd] px-5 py-3 dark:border-[#2f3247]">
                   <Button className="h-10 rounded-none" onClick={() => replyTo(selected)} variant="outline">

@@ -1,11 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { useAdminStore } from "@/lib/stores/admin-store";
+import { useAdminLogout } from "@/lib/use-admin-logout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AgentOffice, useAgentOffice } from "@/components/admin/agent-office";
+import { AgentOffice, useAgentStatuses } from "@/components/admin/agent-office";
 import { AgentList } from "@/components/admin/agent-list";
 import {
   Table,
@@ -33,15 +32,9 @@ const cellClass =
   "h-auto border border-[#333] p-3 text-left whitespace-normal [overflow-wrap:anywhere] dark:border-[#6a6e86] max-[600px]:p-2 max-[600px]:text-[13px]";
 
 export function AdminDashboard() {
-  const router = useRouter();
-  const lock = useAdminStore((state) => state.lock);
+  const { logOut, failed: logoutFailed } = useAdminLogout();
   // 오피스와 에이전트 목록이 같은 움직임(화면 연출)을 보여 준다.
-  const agentStates = useAgentOffice();
-
-  function logOut() {
-    lock();
-    router.push("/");
-  }
+  const { statuses, updateStatus } = useAgentStatuses();
 
   return (
     <main className="min-h-screen px-8 pt-7 pb-4 text-[#333] dark:text-foreground max-[900px]:px-4 max-[900px]:pt-5 max-[900px]:pb-3">
@@ -63,7 +56,7 @@ export function AdminDashboard() {
             className={cn("min-h-11 min-w-[120px] border-[#222] px-4", darkButtonClass, "dark:border-[#6a6e86]")}
             onClick={logOut}
           >
-            LOG-OUT
+            {logoutFailed ? "다시 시도" : "LOG-OUT"}
           </Button>
         </div>
       </header>
@@ -107,7 +100,7 @@ export function AdminDashboard() {
                 화면 연출 · 캐릭터를 누르면 상세 화면으로 이동합니다
               </p>
             </div>
-            <AgentOffice states={agentStates} />
+            <AgentOffice onStatus={updateStatus} statuses={statuses} />
           </section>
 
           <div className="grid grid-cols-2 items-start gap-8 max-[900px]:grid-cols-1">
@@ -118,7 +111,7 @@ export function AdminDashboard() {
               >
                 AI Agent Status
               </h3>
-              <AgentList frameClass={frameClass} states={agentStates} />
+              <AgentList frameClass={frameClass} statuses={statuses} />
               <p className="mt-5 leading-normal text-[#6b7280] dark:text-[#a3a7ba]">
                 상태는 화면 연출이며, 실제 메일·콘텐츠 작업과는 아직 연결되지 않았습니다.
               </p>

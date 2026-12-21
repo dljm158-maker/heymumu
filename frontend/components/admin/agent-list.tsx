@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { ADMIN_AGENTS } from "@/lib/admin-agents";
-import type { AdminAgentId } from "@/lib/admin-agents";
-import type { AgentState } from "@/components/admin/agent-office";
-import { AgentAvatar } from "@/components/admin/agent-sprite";
+import { AGENTS } from "@/lib/agents.config";
+import { STATE_DOT_CLASS } from "@/components/admin/agent-office";
+import type { AgentStatuses } from "@/components/admin/agent-office";
+import { AgentAvatar } from "@/components/admin/agent-avatar";
 import { cn } from "@/lib/utils";
 
 // AI Agent Status 칸의 에이전트 목록. 오피스에서 지금 하는 일을 함께 보여 주고, 누르면 상세 화면으로 간다.
-export function AgentList({ states, frameClass }: { states: Record<AdminAgentId, AgentState>; frameClass: string }) {
+export function AgentList({ statuses, frameClass }: { statuses: AgentStatuses; frameClass: string }) {
   return (
     <ul className="flex flex-col gap-3">
-      {ADMIN_AGENTS.map((agent) => {
-        const state = states[agent.id];
+      {AGENTS.map((agent) => {
+        const status = statuses[agent.id];
         return (
           <li key={agent.id}>
             <Link
@@ -21,20 +21,25 @@ export function AgentList({ states, frameClass }: { states: Record<AdminAgentId,
               )}
               href={`/admin/${agent.id}`}
             >
-              <span className="grid size-14 flex-none place-items-center bg-[#15161f]">
-                <AgentAvatar className="h-12 w-10" look={agent.look} />
+              <span className="grid size-14 flex-none place-items-center overflow-hidden bg-[#e4e8f0] dark:bg-[#2a2d40]">
+                <AgentAvatar className="size-full" look={agent.look} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[18px] font-bold">{agent.name}</span>
                   <span className="text-[13px] text-[#6b7280] dark:text-[#a3a7ba]">{agent.englishName}</span>
+                  {agent.status === "preparing" && (
+                    <span className="border border-[#d9a400] px-1.5 py-0.5 text-[11px] font-bold text-[#8a6a00] dark:border-[#ffd166] dark:text-[#ffd166]">
+                      준비 중
+                    </span>
+                  )}
                 </span>
                 <span className="mt-1 flex items-center gap-1.5 text-[14px] text-[#586273] dark:text-[#a3a7ba]">
                   <span
                     aria-hidden="true"
-                    className={cn("size-2 flex-none rounded-full", state.moving ? "bg-[#ffd166]" : "bg-[#3fae6a]")}
+                    className={cn("size-2 flex-none rounded-full", STATE_DOT_CLASS[status.state])}
                   />
-                  <span aria-live="off">{state.moving ? "이동 중" : state.activity}</span>
+                  <span aria-live="off">{status.activity}</span>
                 </span>
               </span>
               <ChevronRight aria-hidden="true" className="size-5 flex-none text-[#6b7280]" />
