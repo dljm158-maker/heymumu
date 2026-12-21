@@ -16,7 +16,7 @@ import {
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-// ── 백엔드 응답 구조 (backend/titanic/model/processing_model.py와 같은 이름) ──
+// ── 백엔드 응답 구조 (backend/spokes/titanic/adapter/inbound/api/v1/schema/titanic_schema.py와 같은 이름) ──
 type ScaleOption = { value: string; label: string; group_label: string };
 type MethodOption = { value: string; label: string };
 type FeatureProfile = {

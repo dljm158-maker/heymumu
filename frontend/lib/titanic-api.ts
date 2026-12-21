@@ -1,6 +1,6 @@
 import { apiUrl, hasErrorDetail } from "@/lib/api";
 
-// 백엔드 titanic_controller.py의 GET 주소를 부르고, 실패 응답이면 오류를 던진다.
+// 백엔드 titanic_router.py의 GET 주소를 부르고, 실패 응답이면 오류를 던진다.
 async function getTitanic(path: string): Promise<unknown> {
   const response = await fetch(apiUrl(path));
   const body: unknown = await response.json();

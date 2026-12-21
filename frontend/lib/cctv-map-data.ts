@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-// backend/seoul/data/derived_data/_seoul_map.html(folium 지도)을 SVG로 그리기 위한 값을 만든다.
+// backend/spokes/seoul/data/derived_data/_seoul_map.html(folium 지도)을 SVG로 그리기 위한 값을 만든다.
 // 서버에서만 실행된다(파일을 읽는다).
-// 원본: backend/seoul/data/geo_data/seoul.json, backend/seoul/data/derived_data/_merge.csv 를 frontend/data로 복사한 파일
+// 원본: backend/spokes/seoul/data/geo_data/seoul.json, backend/spokes/seoul/data/derived_data/_merge.csv 를 frontend/data로 복사한 파일
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const PLOT_WIDTH = 520;

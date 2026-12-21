@@ -1,6 +1,6 @@
 ---
 paths:
-  - "backend/titanic/**/*.py"
+  - "backend/spokes/titanic/**/*.py"
 ---
 
 # 타이타닉 생존 예측 규칙 (개별 규칙)
@@ -10,7 +10,7 @@ paths:
 
 ## 1. 실행 순서
 
-`backend/titanic/service/titanic_service.py`의 `TitanicService`를 아래 순서로 쓴다.
+`backend/spokes/titanic/app/use_cases/titanic_interactor.py`의 `TitanicInteractor`를 아래 순서로 쓴다.
 
 | 단계 | 메서드 | 하는 일 |
 |---|---|---|
@@ -22,24 +22,24 @@ paths:
 
 - 앞 단계를 건너뛰면 `RuntimeError`를 내는 현재 동작을 유지한다.
 - `submit()`은 사용자가 명시적으로 요청할 때만 실행한다.
-- `extract_service.py`의 `ExtractService`는 데이터 요약용이다. 학습용 `TitanicService`와 혼동하지 않는다.
+- `extract_interactor.py`의 `ExtractInteractor`는 데이터 요약용이다. 학습용 `TitanicInteractor`와 혼동하지 않는다.
 
 ## 2. 데이터와 전처리
 
 - 크기: 학습 891명, 테스트 418명. test.csv에는 정답이 없어 점수를 낼 수 없다.
 - 피처 6개: `Pclass`, `Gender`, `Title`, `AgeGroup`, `FareBand`, `Embarked`.
-- 학습용 변환 규칙은 `model/titanic_model.py`의 `TitanicModel` 한 곳에만 둔다.
+- 학습용 변환 규칙은 `domain/entities/titanic_model.py`의 `TitanicModel` 한 곳에만 둔다.
 - 결측치: 나이는 0(모름), 운임은 3(낮음), 승선항은 1(S)로 바꾼다. 변환 후 결측치는 0개여야 한다.
 - 명목 피처(`Gender`, `Title`, `Embarked`)는 원-핫 인코딩, 서열 피처(`Pclass`, `AgeGroup`, `FareBand`)는 표준화한다. 둘 다 `LearningStrategy.create_pipeline()` 안에 둔다.
-- `preprocess_service.py`의 기준표는 피처 화면 전용이다. 나이 경계와 호칭 번호가 학습용과 다르므로 섞지 않는다.
+- `preprocess_interactor.py`의 기준표는 피처 화면 전용이다. 나이 경계와 호칭 번호가 학습용과 다르므로 섞지 않는다.
 
 ## 3. 알고리즘 추가
 
 이 프로젝트는 Strategy 패턴을 쓴다.
 
-1. `strategy/`에 `LearningStrategy`를 상속한 클래스를 만들고 `create_model()`을 구현한다.
+1. `domain/strategy/`에 `LearningStrategy`를 상속한 클래스를 만들고 `create_model()`을 구현한다.
 2. 난수를 쓰는 모델은 `random_state=42`로 고정한다.
-3. `TitanicService.strategies` 목록에 등록한다. 파일만 만들면 비교에서 빠진다.
+3. `TitanicInteractor.strategies` 목록에 등록한다. 파일만 만들면 비교에서 빠진다.
 4. `test_titanic.py`의 `STRATEGY_NAMES`에 같은 이름을 같은 순서로 추가한다.
 
 ## 4. 평가
@@ -68,7 +68,7 @@ NaiveBayes가 낮은 것은 연속값용 `GaussianNB`에 0/1 원-핫 피처를 �
 `backend` 폴더에서 실행한다. `-s`를 붙이면 점수표가 보인다.
 
 ```
-python -m pytest titanic/test_titanic.py -v -s
+python -m pytest spokes/titanic/test_titanic.py -v -s
 ```
 
 전처리 결과의 크기와 결측치, 알고리즘별 점수, 418명 전원의 예측값(0 또는 1)을 확인한다.

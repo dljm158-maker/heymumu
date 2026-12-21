@@ -30,7 +30,7 @@
 | 클래스 | PascalCase + 역할 접미사 | `SeoulService`, `AllocationBuilder` |
 | 함수·변수 | snake_case | `load_data`, `district_name` |
 | 상수 | UPPER_SNAKE_CASE | `DATA_DIR`, `TOTAL_CCTV` |
-| 라우터 변수 | `router`, 등록할 때 `<기능>_router` | `from seoul.controller.seoul_controller import router as seoul_router` |
+| 라우터 변수 | `router`, 등록할 때 `<기능>_router` | `from spokes.seoul.controller.seoul_controller import router as seoul_router` |
 
 - [필수] 새 기능 폴더를 만들 때는 `controller/`, `model/`, `service/` 세 폴더만 만든다. (`/mu-mvc`와 같은 규칙)
   - `data/` 폴더는 만들지 않는다. `strategy/`, `builder/` 같은 다른 폴더는 사용자가 요청할 때만 만든다.

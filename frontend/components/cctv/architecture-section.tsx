@@ -57,7 +57,7 @@ const FACADE_STEPS: { icon: LucideIcon; title: string; subtitle: string; detail:
   },
 ];
 
-const ADAPTER_TREE = `backend/seoul/
+const ADAPTER_TREE = `backend/spokes/seoul/
 ├── adapter/
 │   ├── geocoding_adapter.py
 │   └── google_maps_adapter.py
@@ -79,7 +79,7 @@ export function ArchitectureSection() {
             <Folder aria-hidden="true" className="size-4" />
             백엔드 폴더 설계안
           </h3>
-          <p className="mt-4 font-mono text-[13px] font-bold">backend/seoul/</p>
+          <p className="mt-4 font-mono text-[13px] font-bold">backend/spokes/seoul/</p>
           <ul className="mt-2 ml-2 border-l pl-3 font-mono text-[12px] leading-[1.7]">
             {BACKEND_TREE.map((node) => (
               <li className="mb-1.5" key={node.folder}>

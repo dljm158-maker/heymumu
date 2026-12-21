@@ -1,7 +1,7 @@
 import { apiUrl, hasErrorDetail } from "@/lib/api";
 
 // POST /seoul/allocation-optimization 의 요청·응답 모양 (seoul_controller.py → SeoulService)
-// (backend/seoul/model/allocation_request.py, allocation_result.py와 키가 같다)
+// (backend/spokes/seoul/model/allocation_request.py, allocation_result.py와 키가 같다)
 export type AllocationRequest = {
   target_year: number | null;
   total_cctv: number | null;

@@ -1,7 +1,7 @@
 import { apiUrl, hasErrorDetail } from "@/lib/api";
 import type { MetricKey } from "@/lib/cctv-map-data";
 
-// POST /seoul/weights 의 요청·응답 모양 (backend/seoul/model/weight_request.py와 키가 같다)
+// POST /seoul/weights 의 요청·응답 모양 (backend/spokes/seoul/model/weight_request.py와 키가 같다)
 export type WeightRequest = Record<`${MetricKey}_weight`, number>;
 
 export type WeightResult = WeightRequest & {

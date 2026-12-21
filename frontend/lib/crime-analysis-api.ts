@@ -1,6 +1,6 @@
 import { apiUrl } from "@/lib/api";
 
-// GET /seoul/crime-analysis 응답 모양 (backend/seoul/model/crime_analysis_result.py와 키가 같다)
+// GET /seoul/crime-analysis 응답 모양 (backend/spokes/seoul/model/crime_analysis_result.py와 키가 같다)
 export type HeatmapRow = { district: string; values: (number | null)[] };
 
 export type Heatmap = {

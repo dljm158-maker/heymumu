@@ -99,7 +99,7 @@ function isNumericColumn(rows: FileRows["rows"], column: string): boolean {
 }
 
 // 파일 업로드: CSV·엑셀 파일을 끌어다 놓거나 고르면 바로 백엔드로 보내
-// backend/Launcher/feature/data에 저장하고, 백엔드가 읽은 요약을 보여 준다. 같은 이름의 파일은 덮어쓴다.
+// backend/spokes/Launcher/feature/data에 저장하고, 백엔드가 읽은 요약을 보여 준다. 같은 이름의 파일은 덮어쓴다.
 export function FileUpload() {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);

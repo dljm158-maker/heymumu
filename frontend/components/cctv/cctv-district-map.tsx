@@ -30,7 +30,7 @@ function formatValue(metric: MapMetric, value: number): string {
   return `${value.toLocaleString(undefined, { maximumFractionDigits: metric.digits, minimumFractionDigits: metric.digits })}${metric.unit}`;
 }
 
-// backend/seoul/data/derived_data/_seoul_map.html(folium 지도)을 옮긴 SVG 지도.
+// backend/spokes/seoul/data/derived_data/_seoul_map.html(folium 지도)을 옮긴 SVG 지도.
 // 지표 5개 중 하나를 골라 5분위 색으로 칠하고, 경찰서 위치를 켜고 끌 수 있다.
 // 오른쪽 패널에는 보고 있는 구의 값 5개와 막대(25개 구 중 최댓값 대비)를 보여 준다.
 // href가 있으면 지도를 누를 때 그 주소를 새 탭에서 연다.
