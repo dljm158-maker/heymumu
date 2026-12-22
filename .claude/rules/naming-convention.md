@@ -32,7 +32,7 @@
 | 상수 | UPPER_SNAKE_CASE | `DATA_DIR`, `TOTAL_CCTV` |
 | 라우터 변수 | `router`, 등록할 때 `<기능>_router` | `from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router` |
 
-- [필수] 새 기능 폴더는 헥사고날 + 클린 + DDD 구조(`adapter/`, `domain/`, `use_cases/`, `tests/`)로 만든다. 사용자가 기능 폴더를 먼저 만들고 `/mu-clean <경로>`를 실행해 스크립트로 만든다. (`.claude/rules/mu-clean.md`와 같은 규칙)
+- [필수] 새 기능 폴더는 헥사고날 + 클린 + DDD 구조(`adapter/`, `domain/`, `use_cases/`)로 만든다. `tests/`는 테스트할 코드가 있을 때만 `/mu-clean <경로> --with-tests`로 만든다. 사용자가 기능 폴더를 먼저 만들고 `/mu-clean <경로>`를 실행해 스크립트로 만든다. (`.claude/rules/mu-clean.md`와 같은 규칙)
   - `data/` 폴더는 스크립트가 만들지 않는다. 사용자가 만든 `data/`와 그 아래 폴더에는 `__init__.py`를 두지 않는다.
   - `strategy/`, `builder/` 같은 디자인 패턴 폴더는 사용자가 요청할 때만 만든다.
   - 빈 `__init__.py`는 `backend/spokes` 아래 모든 폴더에 둔다. `data/`와 그 아래, `__pycache__`, `.`으로 시작하는 폴더는 제외한다.

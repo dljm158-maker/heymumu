@@ -10,6 +10,7 @@
 
 - [필수] 기능 폴더의 최상위는 `adapter/`(헥사고날), `domain/`(DDD), `use_cases/`(클린)이고, 그 아래는 모든 기능 폴더가 같은 모양이다. 목록은 `scaffold.py`의 `LAYOUT`·`FILES`가 원본이다.
 - [필수] 구조를 비교할 때는 폴더 구조만 본다. 시스템마다 파일 개수가 다른 것, `strategies`·`builder` 같은 디자인 패턴 폴더는 차이로 보지 않는다.
+- [필수] `tests/`와 `data/`는 필요할 때만 만드는 폴더다. 없는 것을 누락이나 오류로 보지 않는다. 테스트를 작성할 때는 `scaffold.py --with-tests`로 `tests/`와 `tests/__init__.py`를 만든다.
 
 ## 2. 새 기능 폴더 만들기
 

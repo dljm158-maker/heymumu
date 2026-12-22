@@ -37,11 +37,18 @@ disable-model-invocation: true
     dtos/                           {f}_input_dto.py, {f}_output_dto.py
     interactors/                    {f}_interactor.py
     ports/                          {f}_input_port.py, {f}_output_port.py, {f}_repository_port.py
-  tests/                            (파일 없음)
+  tests/                            (파일 없음, 테스트할 코드가 있을 때만)
 ```
 
 - `strategies`, `builder` 같은 디자인 패턴 폴더와 시스템 전용 파일(titanic의 `extract_interactor.py`, 속성별 `age_vo.py` 등)은 만들지 않는다.
 - 파일 이름은 폴더가 복수형이어도 단수형이다. (`entities/` → `{f}_entity.py`)
+
+### `data/`, `tests/`는 필요할 때만 만든다
+
+- 데이터셋(CSV·엑셀·JSON 등)이 없으면 `data/`를 만들지 않는다. 기능이 데이터 파일을 읽어야 할 때만 사용자에게 확인하고 만든다.
+- 테스트할 코드가 없으면(뼈대만 만든 경우 등) `tests/`를 만들지 않는다. 테스트를 실제로 작성할 때 `--with-tests`로 만든다.
+- 스크립트는 기본으로 `tests/`를 만들지 않고, `--with-tests`를 붙이면 `tests/`와 빈 `tests/__init__.py`를 만든다. `data/`는 어떤 경우에도 만들지 않는다.
+- 이미 있는 `data/`, `tests/`는 지우지 않는다. 안에 든 것이 없어도 그대로 두고 알리기만 한다.
 
 ## 파일 내용
 
@@ -79,6 +86,15 @@ router = APIRouter()
    ```
    python .claude/skills/mu-clean/scripts/scaffold.py --target $ARGUMENTS
    ```
+
+   - 기본 실행은 `tests/`를 만들지 않는다. 이미 있는 `tests/`는 `__init__.py`도 추가하지 않고 그대로 둔다.
+   - 테스트를 작성할 때만 `--with-tests`를 붙인다. `tests/`와 빈 `tests/__init__.py`를 함께 만든다.
+
+     ```
+     python .claude/skills/mu-clean/scripts/scaffold.py --target backend/spokes/workspace/abc --with-tests
+     ```
+
+   - 출력에 `EMPTY    .../tests`가 나오면 테스트 파일이 없는 `tests/`가 있다는 뜻이다. 지우지 말고 목록만 알린다.
 
 3. `ERROR:`가 나오면 그 내용을 그대로 알리고 멈춘다. 스크립트는 아래 경우 아무것도 만들지 않는다.
    - 대상 폴더가 없을 때 (사용자가 먼저 만들어야 한다)

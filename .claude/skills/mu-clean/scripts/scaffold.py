@@ -3,6 +3,7 @@
 The pattern comes from backend/spokes/workspace/{titanic,seoul} and backend/spokes/guest/persona.
 Creates missing folders, empty __init__.py files and default-class skeleton files only;
 existing files are never modified, moved or deleted.
+tests/ is created only with --with-tests; data/ is never created.
 """
 
 from __future__ import annotations
@@ -29,8 +30,10 @@ LAYOUT: tuple[str, ...] = (
     "use_cases/dtos",
     "use_cases/interactors",
     "use_cases/ports",
-    "tests",
 )
+
+# Created only with --with-tests. Without it, an existing tests/ folder is left exactly as it is.
+TESTS_DIR = "tests"
 
 # Skeleton files per folder. "{f}" is the feature folder name. Router files hold an APIRouter, others a default class.
 FILES: dict[str, tuple[str, ...]] = {
@@ -118,10 +121,11 @@ def skeleton_source(file_name: str) -> str:
     return f"class {pascal_case(stem)}:\n\n    def __init__(self):\n        pass\n"
 
 
-def package_dirs(spokes: Path, target: Path) -> list[Path]:
+def package_dirs(spokes: Path, target: Path, with_tests: bool = False) -> list[Path]:
     """Every folder below backend/spokes down to the target, the layout folders and existing subfolders, parents first.
 
     Folders named in NO_PACKAGE_DIRS and everything below them are left out.
+    tests/ and everything below it is included only when with_tests is set.
     """
     directories: list[Path] = []
 
@@ -133,7 +137,7 @@ def package_dirs(spokes: Path, target: Path) -> list[Path]:
     for part in target.relative_to(spokes).parts:
         current = current / part
         add(current)
-    for relative in LAYOUT:
+    for relative in (*LAYOUT, TESTS_DIR) if with_tests else LAYOUT:
         current = target
         for part in Path(relative).parts:
             current = current / part
@@ -144,17 +148,24 @@ def package_dirs(spokes: Path, target: Path) -> list[Path]:
             existing.is_dir()
             and not is_link(existing)
             and not any(is_skipped(part) or part in NO_PACKAGE_DIRS for part in relative_parts)
+            and (with_tests or relative_parts[0] != TESTS_DIR)
         ):
             add(existing)
     return directories
 
 
-def scaffold(spokes: Path, target: Path) -> tuple[list[Path], list[Path]]:
+def empty_tests_dir(target: Path) -> bool:
+    """True when target/tests exists but holds nothing besides __init__.py and __pycache__."""
+    tests = target / TESTS_DIR
+    return tests.is_dir() and not any(p.name not in {"__init__.py", "__pycache__"} for p in tests.iterdir())
+
+
+def scaffold(spokes: Path, target: Path, with_tests: bool = False) -> tuple[list[Path], list[Path]]:
     created: list[Path] = []
     skipped: list[Path] = []
     feature = target.name
 
-    directories = package_dirs(spokes, target)
+    directories = package_dirs(spokes, target, with_tests)
     plan: dict[Path, str] = {directory / "__init__.py": "" for directory in directories}
     for relative, names in FILES.items():
         for name in names:
@@ -192,6 +203,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", required=True, help="Existing feature folder under backend/spokes (path or unique name)")
     parser.add_argument("--root", type=Path, help="Explicit project root (optional for standalone testing)")
+    parser.add_argument("--with-tests", action="store_true", help="Also create tests/ with an empty __init__.py")
     args = parser.parse_args()
     try:
         root = (args.root if args.root is not None else project_root()).resolve(strict=True)
@@ -199,12 +211,15 @@ def main() -> int:
             raise ValueError("Project root must be a directory.")
         spokes = (root / SPOKES).resolve(strict=True)
         target = resolve_target(root, args.target)
-        created, skipped = scaffold(spokes, target)
+        had_empty_tests = empty_tests_dir(target)
+        created, skipped = scaffold(spokes, target, args.with_tests)
         print(f"Target: {target.relative_to(root).as_posix()}")
         for path in created:
             print(f"CREATED  {path.relative_to(root).as_posix()}")
         for path in skipped:
             print(f"SKIPPED  {path.relative_to(root).as_posix()} (existing file preserved)")
+        if had_empty_tests:
+            print(f"EMPTY    {(target / TESTS_DIR).relative_to(root).as_posix()} (no test files; left as is)")
         print(f"Done: {len(created)} created, {len(skipped)} preserved.")
         return 0
     except (ValueError, OSError) as error:
