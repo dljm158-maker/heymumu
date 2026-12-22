@@ -10,11 +10,13 @@ from shared.auth.adapter.outbound.google_auth_adapter import (
     GoogleAuthService,
     GoogleLoginError,
     NotLoggedInError,
+    SupabaseSession,
 )
 from shared.auth.adapter.outbound.auth_adapter import is_admin_email
-from shared.auth.use_cases.interactors.auth_interactor import AdminAccessError, AdminSession, AuthInteractor
+from shared.auth.adapter.outbound.auth_adapter import LoginError
+from shared.auth.use_cases.interactors.auth_interactor import AdminSession, AuthAccessError, AuthInteractor, MemberSession
 
-# Supabase를 통한 구글 로그인(관리자 메일만 받는다)과 로그인 확인·로그아웃. 요청을 받아 서비스를 호출하고 응답(이동·쿠키)을 돌려준다.
+# Supabase를 통한 구글 로그인(관리자와 명단 회원만 받는다)과 로그인 확인·로그아웃. 요청을 받아 서비스를 호출하고 응답(이동·쿠키)을 돌려준다.
 router = APIRouter(prefix="/auth")
 
 
@@ -37,19 +39,18 @@ async def finish_google_login(
     service = GoogleAuthService()
     try:
         session = await service.exchange_code(code, request.cookies.get(VERIFIER_COOKIE), error)
-        # 구글 로그인은 관리자 메일만 받는다. 다른 메일이면 쿠키를 주지 않고 Supabase 세션도 끝낸다.
+        # 관리자는 /admin, 명단 회원은 /lounge. 명단에 없으면 쿠키를 주지 않고 Supabase 세션도 끝낸다.
         try:
-            user, _, _ = await service.get_current_session(session.access_token, None)
-        except NotLoggedInError as not_logged_in:
-            raise GoogleLoginError("failed") from not_logged_in
-        if not is_admin_email(user.email, user.email_verified):
-            await service.logout(session.access_token)
-            raise GoogleLoginError("not_admin")
+            target = await AuthInteractor().google_login_target(session)
+        except LoginError as login_error:
+            raise GoogleLoginError("not_member" if login_error.message == "not_member" else "failed") from login_error
+        except AuthAccessError as access_error:
+            raise GoogleLoginError("failed") from access_error
     except GoogleLoginError as login_error:
         response = RedirectResponse(service.login_result_url(login_error.reason), status_code=303)
         service.clear_verifier_cookie(response)
         return response
-    response = RedirectResponse(service.login_result_url(None, True), status_code=303)
+    response = RedirectResponse(service.login_result_url(None, target == "admin"), status_code=303)
     service.clear_verifier_cookie(response)
     service.set_session_cookies(response, session)
     return response
@@ -74,18 +75,48 @@ async def get_me(request: Request, response: Response):
     return user
 
 
+def _deny(error: AuthAccessError) -> HTTPException:
+    return HTTPException(status_code=error.status_code, detail=error.message, headers={"Cache-Control": "no-store"})
+
+
+def _keep_session(response: Response, renewed: SupabaseSession | None) -> None:
+    if renewed is not None:
+        GoogleAuthService().set_session_cookies(response, renewed)
+    response.headers["Cache-Control"] = "no-store"
+
+
 # 관리자 API 공통 검사. 라우터에 dependencies=[Depends(require_admin)]로 걸면 그 라우터의 모든 주소에 적용된다.
 # 비로그인 401, 관리자가 아니면 403. 통과하면 request.state.admin에 세션을 담고, 응답은 캐시하지 않게 한다.
 async def require_admin(request: Request, response: Response) -> AdminSession:
     try:
         admin = await AuthInteractor().require_admin(request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE))
-    except AdminAccessError as error:
-        raise HTTPException(status_code=error.status_code, detail=error.message, headers={"Cache-Control": "no-store"}) from error
-    if admin.renewed is not None:
-        GoogleAuthService().set_session_cookies(response, admin.renewed)
-    response.headers["Cache-Control"] = "no-store"
+    except AuthAccessError as error:
+        raise _deny(error) from error
+    _keep_session(response, admin.renewed)
     request.state.admin = admin
     return admin
+
+
+# 팀원 공간 공통 검사: 관리자 또는 명단 회원. 비로그인 401, 명단 밖 403, 비밀번호 설정 전 403.
+async def require_member(request: Request, response: Response) -> MemberSession:
+    return await _member(request, response, allow_password_unset=False)
+
+
+# My Page 전용: 비밀번호 설정 전인 명단 회원도 통과한다.
+async def require_member_setup(request: Request, response: Response) -> MemberSession:
+    return await _member(request, response, allow_password_unset=True)
+
+
+async def _member(request: Request, response: Response, allow_password_unset: bool) -> MemberSession:
+    try:
+        member = await AuthInteractor().require_member(
+            request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE), allow_password_unset
+        )
+    except AuthAccessError as error:
+        raise _deny(error) from error
+    _keep_session(response, member.renewed)
+    request.state.member = member
+    return member
 
 
 @router.post("/logout")

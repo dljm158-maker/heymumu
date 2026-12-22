@@ -1,16 +1,26 @@
+import logging
+import os
 from dataclasses import dataclass
 
-from shared.auth.adapter.outbound.auth_adapter import get_admin_email, is_admin_email
+from shared.auth.adapter.outbound.auth_adapter import AuthService, LoginError, get_admin_email, is_admin_email
 from shared.auth.adapter.outbound.google_auth_adapter import (
     GoogleAuthConfigError,
     GoogleAuthService,
     NotLoggedInError,
     SupabaseSession,
 )
+from shared.auth.adapter.outbound.repositories.auth_repository import AuthRepository, RosterMember, RosterUnavailableError
+from shared.auth.domain.constants.auth_constant import AuthConstant
+from shared.auth.domain.entities.auth_entity import AuthEntity
+
+logger = logging.getLogger(__name__)
+
+# 로그인 실패 문구는 하나로 쓴다. (명단에 없는 메일인지 비밀번호가 틀렸는지 알 수 없게)
+LOGIN_FAILED = "이메일 또는 비밀번호가 올바르지 않습니다."
 
 
-class AdminAccessError(Exception):
-    """관리자 확인 실패. 화면에 보여 줄 한글 문구와 HTTP 상태 코드를 담는다. (메일 정보는 넣지 않는다)"""
+class AuthAccessError(Exception):
+    """접근 거절. 화면에 보여 줄 한글 문구와 HTTP 상태 코드를 담는다. (메일·명단 정보는 넣지 않는다)"""
 
     def __init__(self, status_code: int, message: str):
         super().__init__(message)
@@ -24,24 +34,144 @@ class AdminSession:
     renewed: SupabaseSession | None  # 로그인이 새로 연장됐으면 쿠키를 바꿔 줘야 한다
 
 
+@dataclass
+class MemberSession:
+    """로그인한 관리자 또는 명단 회원."""
+
+    is_admin: bool
+    name: str
+    team: str
+    role: str
+    password_set: bool
+    user_id: str
+    access_token: str
+    renewed: SupabaseSession | None
+
+
 class AuthInteractor:
-    """관리자 API 공통 검사: 로그인 쿠키 → Supabase로 인증된 사용자 확인 → 관리자 규칙(AuthEntity)."""
+    """로그인과 접근 확인의 처리 순서. Supabase 연결은 adapter, 규칙은 domain(AuthEntity)이 맡는다."""
 
     def __init__(self):
-        pass
+        self._auth = AuthService()
+        self._roster = AuthRepository()
 
+    # --- 관리자 API 공통 검사 ---
     async def require_admin(self, access_cookie: str | None, refresh_cookie: str | None) -> AdminSession:
-        """Return the admin session. Raise AdminAccessError 401 (not logged in), 403 (not the admin) or 503."""
+        """Return the admin session. Raise AuthAccessError 401 (not logged in), 403 (not the admin) or 503."""
         admin_email = get_admin_email()
         if not admin_email:
             # 관리자를 확인할 수 없으면 아무도 들여보내지 않는다.
-            raise AdminAccessError(503, "서버에 관리자 메일(ADMIN_EMAIL)이 설정되어 있지 않습니다.")
-        try:
-            user, _, renewed = await GoogleAuthService().get_current_session(access_cookie, refresh_cookie)
-        except GoogleAuthConfigError as error:
-            raise AdminAccessError(503, "서버에 Supabase 설정이 없습니다.") from error
-        except NotLoggedInError as error:
-            raise AdminAccessError(401, "로그인이 필요합니다.") from error
+            raise AuthAccessError(503, "서버에 관리자 메일(ADMIN_EMAIL)이 설정되어 있지 않습니다.")
+        user, _, renewed = await self._current_user(access_cookie, refresh_cookie)
         if not is_admin_email(user.email, user.email_verified):
-            raise AdminAccessError(403, "관리자만 쓸 수 있는 기능입니다.")
+            raise AuthAccessError(403, "관리자만 쓸 수 있는 기능입니다.")
         return AdminSession(email=admin_email, renewed=renewed)
+
+    # --- 팀원 공간 공통 검사 ---
+    async def require_member(
+        self, access_cookie: str | None, refresh_cookie: str | None, allow_password_unset: bool
+    ) -> MemberSession:
+        """관리자 또는 명단 회원만 통과. 비로그인 401, 명단 밖 403, 비밀번호 설정 전 403(allow_password_unset이 아니면)."""
+        user, access_token, renewed = await self._current_user(access_cookie, refresh_cookie)
+        if is_admin_email(user.email, user.email_verified):
+            return MemberSession(True, user.name, "", "", True, user.user_id, access_token, renewed)
+        member = await self._find_member(user.email) if user.email_verified else None
+        if member is None:
+            raise AuthAccessError(403, "명단에 등록된 사람만 들어올 수 있습니다.")
+        if not user.password_set and not allow_password_unset:
+            raise AuthAccessError(403, "비밀번호를 먼저 설정해 주세요.")
+        return MemberSession(False, member.name, member.team, member.role, user.password_set, user.user_id, access_token, renewed)
+
+    # --- 이메일·비밀번호 로그인 ---
+    async def login(self, email: str, password: str) -> tuple[SupabaseSession, bool]:
+        """관리자는 그대로, 명단 회원은 last_login_at을 남기고 통과. 그 밖의 계정은 같은 실패 문구로 막는다."""
+        session, verified_email, is_admin = await self._auth.login(email, password)
+        if is_admin:
+            return session, True
+        member = await self._find_member_or_login_error(verified_email)
+        if member is None:
+            await GoogleAuthService().logout(session.access_token)
+            raise LoginError(401, LOGIN_FAILED)
+        await self._roster.touch_last_login(member.id)
+        return session, False
+
+    # --- 구글 로그인 결과 ---
+    async def google_login_target(self, session: SupabaseSession) -> str:
+        """구글 로그인 후 갈 곳: 'admin' 또는 'member'. 명단에 없으면 세션을 끝내고 LoginError(403)."""
+        user, _, _ = await self._current_user(session.access_token, None)
+        if is_admin_email(user.email, user.email_verified):
+            return "admin"
+        member = await self._find_member_or_login_error(user.email) if user.email_verified else None
+        if member is None:
+            await GoogleAuthService().logout(session.access_token)
+            raise LoginError(403, "not_member")
+        await self._roster.touch_last_login(member.id)
+        return "member"
+
+    # --- 처음 오셨나요? / 비밀번호를 잊었어요 ---
+    async def send_email_link(self, email: str, kind: str) -> None:
+        """명단 회원에게만 1회용 인증 메일을 보낸다. 결과와 상관없이 같은 응답을 주도록 오류는 로그만 남긴다."""
+        if kind not in AuthConstant.EMAIL_LINK_KINDS:
+            return
+        try:
+            member = await self._roster.find_member(email)
+            if member is None:
+                return
+            await self._auth.ensure_member_user(member.email)
+            await self._auth.send_email_link(member.email, kind, f"{frontend_url()}/auth/confirm")
+        except (LoginError, RosterUnavailableError):
+            logger.warning("email link was not sent (kind=%s)", kind)
+
+    async def confirm_email_link(self, token_hash: str, link_type: str) -> SupabaseSession:
+        """메일 링크를 확인해 세션을 돌려준다. 그사이 명단에서 빠졌으면 막는다."""
+        if link_type not in AuthConstant.EMAIL_LINK_TYPES:
+            raise LoginError(422, "인증 링크가 올바르지 않습니다.")
+        session = await self._auth.verify_email_link(token_hash, link_type)
+        user, _, _ = await self._current_user(session.access_token, None)
+        member = await self._find_member_or_login_error(user.email)
+        if member is None:
+            await GoogleAuthService().logout(session.access_token)
+            raise LoginError(403, "명단에 등록된 사람만 들어올 수 있습니다.")
+        return session
+
+    # --- My Page 비밀번호 설정 ---
+    async def set_password(self, member: MemberSession, password: str, password_confirm: str) -> None:
+        """새 비밀번호를 저장하고, 설정 완료를 표시한 뒤 모든 기기에서 로그아웃한다."""
+        if member.is_admin:
+            raise LoginError(403, "관리자 계정의 비밀번호는 여기서 바꾸지 않습니다.")
+        if password != password_confirm:
+            raise LoginError(422, "두 비밀번호가 같지 않습니다.")
+        if not AuthEntity.is_valid_new_password(password):
+            raise LoginError(
+                422,
+                f"비밀번호는 {AuthConstant.PASSWORD_MIN_LENGTH}자 이상 {AuthConstant.PASSWORD_MAX_LENGTH}자 이하로 입력해 주세요.",
+            )
+        await self._auth.update_password(member.access_token, password)
+        await self._auth.mark_password_set(member.user_id)
+        await self._auth.logout_everywhere(member.access_token)
+
+    # --- 내부 ---
+    async def _current_user(self, access_cookie: str | None, refresh_cookie: str | None):
+        try:
+            return await GoogleAuthService().get_current_session(access_cookie, refresh_cookie)
+        except GoogleAuthConfigError as error:
+            raise AuthAccessError(503, "서버에 Supabase 설정이 없습니다.") from error
+        except NotLoggedInError as error:
+            raise AuthAccessError(401, "로그인이 필요합니다.") from error
+
+    async def _find_member(self, email: str) -> RosterMember | None:
+        try:
+            return await self._roster.find_member(email)
+        except RosterUnavailableError as error:
+            raise AuthAccessError(503, "명단을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.") from error
+
+    async def _find_member_or_login_error(self, email: str) -> RosterMember | None:
+        try:
+            return await self._roster.find_member(email)
+        except RosterUnavailableError as error:
+            raise LoginError(503, "명단을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.") from error
+
+
+def frontend_url() -> str:
+    """인증 메일 링크가 돌아올 홈페이지 주소. (요청할 때 읽어서 .env를 늦게 불러와도 맞게)"""
+    return os.getenv("FRONTEND_URL", "").strip().rstrip("/") or "http://localhost:5173"

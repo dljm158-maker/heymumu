@@ -142,10 +142,10 @@ class GoogleAuthService:
             logger.warning("Supabase logout request failed")
 
     def login_result_url(self, reason: str | None, is_admin: bool = False) -> str:
-        """Where the browser goes after Google login: the admin page (admin) or home (visitor) on success,
+        """Where the browser goes after Google login: the admin page (admin) or the lounge (team member) on success,
         the login page with a short code on failure."""
         if reason is None:
-            return f"{FRONTEND_URL}/admin" if is_admin else f"{FRONTEND_URL}/"
+            return f"{FRONTEND_URL}/admin" if is_admin else f"{FRONTEND_URL}/lounge"
         return f"{FRONTEND_URL}/login?{urlencode({'google_error': reason})}"
 
     # --- 쿠키 ---
@@ -218,6 +218,7 @@ class GoogleAuthService:
         if not isinstance(body, dict) or not isinstance(body.get("email"), str):
             return None
         metadata = body.get("user_metadata") if isinstance(body.get("user_metadata"), dict) else {}
+        app_metadata = body.get("app_metadata") if isinstance(body.get("app_metadata"), dict) else {}
         name = metadata.get("full_name") or metadata.get("name") or body["email"]
         picture = metadata.get("avatar_url") or metadata.get("picture")
         return GoogleUser(
@@ -225,4 +226,6 @@ class GoogleAuthService:
             email=body["email"],
             picture=picture if isinstance(picture, str) else None,
             email_verified=bool(body.get("email_confirmed_at")),
+            user_id=str(body.get("id") or ""),
+            password_set=app_metadata.get("password_set") is True,
         )

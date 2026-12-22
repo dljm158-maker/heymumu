@@ -3,14 +3,14 @@ import { apiUrl, hasErrorDetail } from "@/lib/api";
 // 백엔드 GET /auth/me의 GoogleUser 응답과 같은 키. 구글로 들어온 관리자와 이메일로 들어온 방문자가 함께 쓴다.
 export type GoogleUser = { name: string; email: string; picture: string | null; is_admin: boolean };
 
-// 관리자 전용. 이 주소로 이동하면 백엔드가 Supabase의 구글 로그인 창으로 보낸다. (다른 메일은 로그인되지 않음)
+// 관리자와 명단 회원 전용. 이 주소로 이동하면 백엔드가 Supabase의 구글 로그인 창으로 보낸다. (다른 메일은 로그인되지 않음)
 export const GOOGLE_LOGIN_URL = apiUrl("/auth/google/login");
 
 // 로그인 취소·실패 때 백엔드가 /login?google_error=... 로 보낸다. 코드별 안내 문구
 export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   cancelled: "구글 로그인을 취소했어요. 다시 시도하려면 아래 버튼을 눌러 주세요.",
   failed: "구글 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.",
-  not_admin: "Google 로그인은 관리자 전용입니다. 이메일과 비밀번호로 로그인하거나 회원가입해 주세요.",
+  not_member: "팀 명단에 등록된 Google 계정만 로그인할 수 있습니다. 처음이라면 '처음 오셨나요?'로 시작해 주세요.",
 };
 
 function isGoogleUser(value: unknown): value is GoogleUser {

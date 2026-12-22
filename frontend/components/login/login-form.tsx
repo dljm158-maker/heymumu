@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiUrl, hasErrorDetail } from "@/lib/api";
 import { GOOGLE_ERROR_MESSAGES, GOOGLE_LOGIN_URL } from "@/lib/google-auth-api";
+import { requestEmailLink } from "@/lib/member-api";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,15 +25,6 @@ function isSuccessfulLogin(value: unknown): value is { authenticated: true; is_a
   );
 }
 
-function isSignupResult(value: unknown): value is { confirmation_required: boolean } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "confirmation_required" in value &&
-    typeof value.confirmation_required === "boolean"
-  );
-}
-
 const labelClass = "text-[13px] leading-normal font-[550]";
 const inlineLinkClass =
   "font-[550] text-[#171717] underline underline-offset-[3px] dark:text-[#e6e7ee]";
@@ -41,17 +33,67 @@ const inputClass =
 const outlineButtonClass =
   "border-[#dedede] bg-white text-[14px] text-[#171717] hover:bg-[#f7f7f7] hover:text-[#171717] dark:border-[#4a4e66] dark:bg-[#1e2030] dark:text-[#e6e7ee] dark:hover:bg-[#2a2d40]";
 
-// 이메일·비밀번호 로그인: 관리자 메일이면 관리자 페이지로, 다른 메일은 방문자로 홈페이지에 간다.
-// 구글 로그인: 관리자 메일만 받는다. 다른 메일은 안내 문구와 함께 로그인 화면으로 돌아온다.
-// googleError: 구글 로그인 취소·실패 코드 (app/login/page.tsx가 주소에서 읽어 넘겨준다)
-export function LoginForm({ googleError }: { googleError?: string }) {
+type Mode = "login" | "first-visit" | "forgot-password";
+
+const MODE_TEXT: Record<Mode, { title: string; description: string; submit: string }> = {
+  login: { title: "다시 오신 것을 환영합니다", description: "계정에 로그인해 meetmooai를 계속 이용하세요.", submit: "로그인" },
+  "first-visit": {
+    title: "처음 오셨나요?",
+    description: "팀 명단에 등록된 이메일을 입력하면 1회용 인증 메일을 보내 드려요.",
+    submit: "인증 메일 받기",
+  },
+  "forgot-password": {
+    title: "비밀번호를 잊었어요",
+    description: "이메일을 입력하면 비밀번호를 다시 설정할 수 있는 인증 메일을 보내 드려요.",
+    submit: "인증 메일 받기",
+  },
+};
+
+// 명단에 있든 없든 같은 안내를 보여 준다. (누가 명단에 있는지 알 수 없게)
+const EMAIL_LINK_NOTICE =
+  "입력한 이메일이 팀 명단에 있으면 인증 메일을 보냈어요. 메일의 링크를 눌러 계속해 주세요. 메일이 오지 않으면 관리자에게 문의해 주세요.";
+
+const PAGE_NOTICES: Record<string, string> = {
+  password_set: "비밀번호를 저장했어요. 모든 기기에서 로그아웃되었으니 새 비밀번호로 로그인해 주세요.",
+};
+
+const MEMBER_ERRORS: Record<string, string> = {
+  not_member: "팀 명단에 등록된 사람만 들어올 수 있습니다.",
+};
+
+// 이메일·비밀번호 로그인: 관리자 메일이면 관리자 페이지로, 명단 회원은 라운지로 간다. 명단에 없으면 로그인할 수 없다.
+// 처음 오셨나요? / 비밀번호를 잊었어요: 명단 회원에게 1회용 인증 메일을 보낸다(백엔드가 명단을 확인).
+// 구글 로그인: 관리자와 명단 회원만 받는다. 다른 메일은 안내 문구와 함께 로그인 화면으로 돌아온다.
+// googleError·notice·memberError: 주소에서 읽은 안내 코드 (app/login/page.tsx가 넘겨준다)
+export function LoginForm({
+  googleError,
+  notice,
+  memberError,
+}: {
+  googleError?: string;
+  notice?: string;
+  memberError?: string;
+}) {
   const router = useRouter();
-  const [isSignup, setIsSignup] = useState(false);
-  const [noticeMessage, setNoticeMessage] = useState("");
+  const [mode, setMode] = useState<Mode>("login");
+  const [password, setPassword] = useState("");
+  const [noticeMessage, setNoticeMessage] = useState(notice ? (PAGE_NOTICES[notice] ?? "") : "");
   const [errorMessage, setErrorMessage] = useState(
-    googleError ? (GOOGLE_ERROR_MESSAGES[googleError] ?? GOOGLE_ERROR_MESSAGES.failed) : "",
+    googleError
+      ? (GOOGLE_ERROR_MESSAGES[googleError] ?? GOOGLE_ERROR_MESSAGES.failed)
+      : memberError
+        ? (MEMBER_ERRORS[memberError] ?? "")
+        : "",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const text = MODE_TEXT[mode];
+
+  function changeMode(next: Mode) {
+    setMode(next);
+    setPassword("");
+    setErrorMessage("");
+    setNoticeMessage("");
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,18 +102,29 @@ export function LoginForm({ googleError }: { googleError?: string }) {
 
     const formData = new FormData(event.currentTarget);
     const email = formData.get("email");
-    const password = formData.get("password");
-    if (typeof email !== "string" || typeof password !== "string") {
-      setErrorMessage("이메일과 비밀번호를 입력해 주세요.");
+    const typedPassword = password;
+    // 보내는 순간 비밀번호 입력칸을 비운다.
+    setPassword("");
+    if (typeof email !== "string" || !email.trim()) {
+      setErrorMessage("이메일을 입력해 주세요.");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(apiUrl(isSignup ? "/auth/signup" : "/auth/login"), {
+      if (mode !== "login") {
+        await requestEmailLink(mode, email);
+        setNoticeMessage(EMAIL_LINK_NOTICE);
+        return;
+      }
+      if (!typedPassword) {
+        setErrorMessage("비밀번호를 입력해 주세요.");
+        return;
+      }
+      const response = await fetch(apiUrl("/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password: typedPassword }),
       });
       let responseBody: unknown;
       try {
@@ -83,23 +136,7 @@ export function LoginForm({ googleError }: { googleError?: string }) {
 
       if (!response.ok) {
         setErrorMessage(
-          hasErrorDetail(responseBody)
-            ? responseBody.detail
-            : `${isSignup ? "회원가입" : "로그인"}에 실패했습니다. (HTTP ${response.status})`,
-        );
-        return;
-      }
-
-      if (isSignup) {
-        if (!isSignupResult(responseBody)) {
-          setErrorMessage("인증 서버에서 올바르지 않은 응답을 받았습니다.");
-          return;
-        }
-        setIsSignup(false);
-        setNoticeMessage(
-          responseBody.confirmation_required
-            ? "가입 확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 로그인해 주세요. 이미 가입한 이메일이면 메일이 오지 않으니 바로 로그인해 주세요."
-            : "회원가입이 끝났습니다. 로그인해 주세요.",
+          hasErrorDetail(responseBody) ? responseBody.detail : `로그인에 실패했습니다. (HTTP ${response.status})`,
         );
         return;
       }
@@ -109,13 +146,13 @@ export function LoginForm({ googleError }: { googleError?: string }) {
         return;
       }
 
-      router.push(responseBody.is_admin ? "/admin" : "/");
+      router.push(responseBody.is_admin ? "/admin" : "/lounge");
     } catch (error) {
       setErrorMessage(
         error instanceof TypeError
           ? "백엔드에 연결할 수 없습니다."
           : error instanceof Error
-            ? `요청 중 오류가 발생했습니다: ${error.message}`
+            ? error.message
             : "요청 중 알 수 없는 오류가 발생했습니다.",
       );
     } finally {
@@ -154,10 +191,10 @@ export function LoginForm({ googleError }: { googleError?: string }) {
         <Card className="gap-0 rounded-xl border border-[#e5e5e5] bg-white p-[30px] text-[16px] text-inherit shadow-[0_2px_8px_rgb(0_0_0/4%)] ring-0 dark:border-[#353850] dark:bg-[#1e2030] max-[480px]:px-5 max-[480px]:py-6">
           <header className="mb-6 text-center">
             <h1 className="text-[22px] font-[650] tracking-[-0.035em]" id="login-title">
-              {isSignup ? "회원가입" : "다시 오신 것을 환영합니다"}
+              {text.title}
             </h1>
             <p className="mt-2 text-[14px] leading-normal text-[#737373] dark:text-[#a3a7ba]">
-              {isSignup ? "이메일과 비밀번호로 계정을 만드세요." : "계정에 로그인해 meetmooai를 계속 이용하세요."}
+              {text.description}
             </p>
           </header>
 
@@ -193,47 +230,51 @@ export function LoginForm({ googleError }: { googleError?: string }) {
               />
             </div>
 
-            <div className="grid gap-2">
-              <div className={`flex items-center justify-between ${labelClass}`}>
-                <Label className={labelClass} htmlFor="login-password">
-                  비밀번호
-                </Label>
-                {!isSignup && (
-                  <a className={inlineLinkClass} href="#forgot-password">
-                    비밀번호를 잊으셨나요?
-                  </a>
-                )}
+            {mode === "login" && (
+              <div className="grid gap-2">
+                <div className={`flex items-center justify-between ${labelClass}`}>
+                  <Label className={labelClass} htmlFor="login-password">
+                    비밀번호
+                  </Label>
+                  <button
+                    className={`cursor-pointer ${inlineLinkClass}`}
+                    onClick={() => changeMode("forgot-password")}
+                    type="button"
+                  >
+                    비밀번호를 잊었어요
+                  </button>
+                </div>
+                <Input
+                  autoComplete="current-password"
+                  className={inputClass}
+                  id="login-password"
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setErrorMessage("");
+                  }}
+                  required
+                  type="password"
+                  value={password}
+                />
               </div>
-              <Input
-                autoComplete={isSignup ? "new-password" : "current-password"}
-                className={inputClass}
-                id="login-password"
-                maxLength={isSignup ? 72 : undefined}
-                minLength={isSignup ? 8 : undefined}
-                name="password"
-                onChange={() => setErrorMessage("")}
-                placeholder={isSignup ? "8자 이상" : undefined}
-                required
-                type="password"
-              />
-            </div>
+            )}
 
             <Button
               className="mt-0.5 h-10 w-full rounded-[7px] bg-[#171717] text-[14px] font-[550] text-white hover:bg-[#333] disabled:pointer-events-auto disabled:cursor-wait disabled:opacity-65 dark:bg-[#e6e7ee] dark:text-[#15161f] dark:hover:bg-white"
               disabled={isSubmitting}
               type="submit"
             >
-              {isSubmitting ? "처리 중..." : isSignup ? "회원가입" : "로그인"}
+              {isSubmitting ? "처리 중..." : text.submit}
             </Button>
 
             <div
               aria-hidden="true"
               className="flex items-center gap-3 text-[12px] text-[#8a8a8a] before:h-px before:flex-1 before:bg-[#e8e8e8] after:h-px after:flex-1 after:bg-[#e8e8e8] dark:text-[#a3a7ba] dark:before:bg-[#353850] dark:after:bg-[#353850]"
             >
-              <span>관리자 전용</span>
+              <span>또는</span>
             </div>
 
-            {/* 관리자 전용. 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 메일이면 /admin, 다른 메일은 로그인하지 않고 /login으로 돌려보낸다. */}
+            {/* 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 메일이면 /admin, 명단 회원은 /lounge, 다른 메일은 로그인하지 않고 /login으로 돌려보낸다. */}
             <Button
               className={`h-10 w-full gap-[9px] rounded-[7px] font-[550] ${outlineButtonClass}`}
               nativeButton={false}
@@ -248,17 +289,13 @@ export function LoginForm({ googleError }: { googleError?: string }) {
           </form>
 
           <p className="mt-[22px] text-center text-[13px] text-[#737373] dark:text-[#a3a7ba]">
-            {isSignup ? "이미 계정이 있으신가요?" : "계정이 없으신가요?"}{" "}
+            {mode === "login" ? "처음 오셨나요?" : "이미 비밀번호가 있으신가요?"}{" "}
             <button
               className={`cursor-pointer ${inlineLinkClass}`}
-              onClick={() => {
-                setIsSignup(!isSignup);
-                setErrorMessage("");
-                setNoticeMessage("");
-              }}
+              onClick={() => changeMode(mode === "login" ? "first-visit" : "login")}
               type="button"
             >
-              {isSignup ? "로그인" : "회원가입"}
+              {mode === "login" ? "인증 메일 받기" : "로그인"}
             </button>
           </p>
         </Card>
