@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
-from model.saju_model import SajuRequest, SajuResult
-from service.saju_service import DateOutOfRangeError, SajuService
+from adapter.inbound.api.v1.schema.saju_schema import SajuRequest, SajuResult
+from use_cases.interactors.saju_interactor import DateOutOfRangeError, SajuService
 
 router = APIRouter(prefix="/saju")
 

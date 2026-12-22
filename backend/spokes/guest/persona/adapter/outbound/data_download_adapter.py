@@ -1,10 +1,10 @@
-# saju/service/data_download_service.py
+# persona/adapter/outbound/data_download_adapter.py
 # 한국천문연구원(KASI) 음양력 정보 API에서 날짜별 음력·간지(세차·월건·일진)를 받아
-# saju/data/lunar_calendar_{시작연도}_{끝연도}.csv로 저장한다.
+# persona/data/lunar_calendar_{시작연도}_{끝연도}.csv로 저장한다.
 #
-# 단독 실행 (saju 폴더에서):
-#   python service/data_download_service.py                # 2026년 한 해
-#   python service/data_download_service.py 1940 2030      # 1940~2030년
+# 단독 실행 (persona 폴더에서):
+#   python adapter/outbound/data_download_adapter.py                # 2026년 한 해
+#   python adapter/outbound/data_download_adapter.py 1940 2030      # 1940~2030년
 import csv
 import sys
 import time
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-SAJU_DIR = Path(__file__).resolve().parent.parent
+SAJU_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = SAJU_DIR / "data"
 API_URL = "https://apis.data.go.kr/B090041/openapi/service/LrsrCldInfoService/getLunCalInfo"
 DEFAULT_YEAR = 2026

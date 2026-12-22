@@ -44,6 +44,13 @@ disable-model-invocation: true
 - 외부 연결 코드와 업무 순서 코드가 한 파일에 섞여 있으면 쪼개지 않는다. 파일째 옮기고, 어떻게 나누면 좋을지 의견만 보고한다.
 - 옮긴 뒤 `.env` 같은 경로(`parents[n]`)는 최종 위치 기준으로 다시 계산하고, 실제로 `backend/.env`를 가리키는지 확인한다. `.env` 내용은 출력하지 않는다.
 
+### 단독으로 실행하는 앱
+
+- **단독으로 실행하는 앱은 기존 import 기준을 유지한다.** 자기 `main.py`가 있고 그 폴더에서 따로 켜는 앱(예: `guest/persona`, `uvicorn main:app --port 8081`)은 `from model.x import`처럼 앱 폴더를 기준으로 import한다. 옮긴 뒤에도 `from adapter.inbound.api.v1.schema.x import`처럼 같은 기준으로 고치고, `spokes....` 경로로 바꾸지 않는다.
+- 스크립트는 이 방식의 import를 고치지 못한다. `apply` 뒤 Claude가 앱 폴더 안의 `.py`(앱의 `main.py`, 테스트 파일 포함)를 직접 고친다.
+- 확인도 앱 폴더를 기준으로 한다. 그 폴더를 `sys.path`에 넣고 import 실패를 세고, 그 폴더에서 서버를 켜서 API 경로를 비교한 뒤, 켠 서버를 끈다.
+- backend 전체 `check`에서는 이 앱의 모듈이 실패로 잡힌다. 옮기기 전부터 그랬다면 새 실패로 보지 않는다.
+
 ### 그대로 두는 폴더
 
 - `strategy/`, `builder/`, `handler/`는 옮기지 않는다. 단, 그 안의 import가 옮긴 파일을 가리키면 새 경로로 고친다(스크립트가 자동으로 함).

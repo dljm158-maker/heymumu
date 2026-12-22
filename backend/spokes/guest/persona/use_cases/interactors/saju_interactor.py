@@ -4,9 +4,9 @@ from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
-from model.saju_model import LunarDate, Pillar, PillarCharacter, SajuResult, SolarTermNotice
+from adapter.inbound.api.v1.schema.saju_schema import LunarDate, Pillar, PillarCharacter, SajuResult, SolarTermNotice
 
-CALENDAR_PATH = Path(__file__).resolve().parent.parent / "data" / "lunar_calendar_1970_2026.csv"
+CALENDAR_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "lunar_calendar_1970_2026.csv"
 KST = timezone(timedelta(hours=9))
 
 STEMS = [

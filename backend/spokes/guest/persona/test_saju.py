@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
-from service.saju_service import CALENDAR_PATH, SajuService
+from use_cases.interactors.saju_interactor import CALENDAR_PATH, SajuService
 
 client = TestClient(app)
 
