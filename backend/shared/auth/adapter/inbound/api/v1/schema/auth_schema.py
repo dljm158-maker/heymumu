@@ -7,7 +7,7 @@ class AuthModel:
         pass
 
 
-# POST /auth/login 요청 (방문자 로그인)
+# POST /auth/login 요청 (관리자·방문자 공통)
 class LoginRequest(BaseModel):
     email: str = Field(min_length=1, max_length=254)
     password: str = Field(min_length=1, max_length=200)
@@ -15,6 +15,7 @@ class LoginRequest(BaseModel):
 
 class LoginResult(BaseModel):
     authenticated: bool
+    is_admin: bool  # True면 관리자 메일로 로그인했다 (프론트엔드가 /admin으로 보낸다)
 
 
 # POST /auth/signup 요청 (방문자 회원가입)

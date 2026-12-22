@@ -13,7 +13,7 @@ from shared.auth.adapter.outbound.google_auth_adapter import (
 )
 from shared.auth.adapter.outbound.auth_adapter import is_admin_email
 
-# Supabase를 통한 관리자 구글 로그인과, 로그인 확인·로그아웃(방문자 공통). 요청을 받아 서비스를 호출하고 응답(이동·쿠키)을 돌려준다.
+# Supabase를 통한 구글 로그인(관리자 메일이면 관리자, 다른 메일은 방문자)과 로그인 확인·로그아웃. 요청을 받아 서비스를 호출하고 응답(이동·쿠키)을 돌려준다.
 router = APIRouter(prefix="/auth")
 
 
@@ -36,19 +36,17 @@ async def finish_google_login(
     service = GoogleAuthService()
     try:
         session = await service.exchange_code(code, request.cookies.get(VERIFIER_COOKIE), error)
-        # 구글 로그인은 관리자 계정만 받는다. 다른 계정이면 쿠키를 주지 않고 로그인을 끝낸다.
+        # 관리자 메일이면 관리자 페이지로, 다른 메일은 방문자로 홈페이지에 보낸다.
         try:
             user, _, _ = await service.get_current_session(session.access_token, None)
         except NotLoggedInError as not_logged_in:
             raise GoogleLoginError("failed") from not_logged_in
-        if not is_admin_email(user.email):
-            await service.logout(session.access_token)
-            raise GoogleLoginError("not_admin")
+        is_admin = is_admin_email(user.email)
     except GoogleLoginError as login_error:
         response = RedirectResponse(service.login_result_url(login_error.reason), status_code=303)
         service.clear_verifier_cookie(response)
         return response
-    response = RedirectResponse(service.login_result_url(None), status_code=303)
+    response = RedirectResponse(service.login_result_url(None, is_admin), status_code=303)
     service.clear_verifier_cookie(response)
     service.set_session_cookies(response, session)
     return response

@@ -4,7 +4,7 @@ from shared.auth.adapter.inbound.api.v1.schema.auth_schema import LoginRequest, 
 from shared.auth.adapter.outbound.google_auth_adapter import GoogleAuthService
 from shared.auth.adapter.outbound.auth_adapter import LoginError, AuthService
 
-# 방문자의 이메일/비밀번호 로그인과 회원가입. 관리자는 google_auth_controller.py의 구글 로그인으로 들어온다.
+# 이메일/비밀번호 로그인과 회원가입. 관리자 메일이면 관리자(is_admin=True), 다른 메일은 방문자로 로그인한다.
 router = APIRouter()
 
 
@@ -16,11 +16,11 @@ def get_login():
 @router.post("/auth/login", response_model=LoginResult)
 async def login(request: LoginRequest, response: Response) -> LoginResult:
     try:
-        session = await AuthService().login(request.email, request.password)
+        session, is_admin = await AuthService().login(request.email, request.password)
     except LoginError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
     GoogleAuthService().set_session_cookies(response, session)
-    return LoginResult(authenticated=True)
+    return LoginResult(authenticated=True, is_admin=is_admin)
 
 
 @router.post("/auth/signup", response_model=SignupResult)

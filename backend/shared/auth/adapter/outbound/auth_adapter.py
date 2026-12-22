@@ -4,12 +4,9 @@ import os
 import httpx
 
 from shared.auth.adapter.inbound.api.v1.schema.auth_schema import SignupResult
-from shared.auth.adapter.outbound.google_auth_adapter import FRONTEND_URL, REQUEST_TIMEOUT, GoogleAuthService, SupabaseSession
+from shared.auth.adapter.outbound.google_auth_adapter import FRONTEND_URL, REQUEST_TIMEOUT, SupabaseSession
 
 logger = logging.getLogger(__name__)
-
-ADMIN_LOGIN_MESSAGE = "관리자 계정은 아래 Google 버튼으로 로그인해 주세요."
-
 
 class LoginError(Exception):
     """화면에 보여 줄 한글 문구와 HTTP 상태 코드를 함께 담는다."""
@@ -31,26 +28,22 @@ def is_admin_email(email: str) -> bool:
     return bool(admin_email) and email.strip().lower() == admin_email
 
 
-# 방문자의 이메일/비밀번호 로그인과 회원가입. 관리자는 구글 로그인(GoogleAuthService)으로만 들어온다.
+# 이메일/비밀번호 로그인과 회원가입. 관리자 메일로 로그인하면 관리자, 다른 메일은 방문자다. (구글 로그인도 같은 기준)
 class AuthService:
 
     def __init__(self):
         pass
 
-    async def login(self, email: str, password: str) -> SupabaseSession:
-        """Log a visitor in. Raise LoginError with a Korean message."""
+    async def login(self, email: str, password: str) -> tuple[SupabaseSession, bool]:
+        """Log in and return (session, is_admin). Raise LoginError with a Korean message."""
         body = await self._post("token", {"grant_type": "password"}, email, password)
         access_token, refresh_token = body.get("access_token"), body.get("refresh_token")
         user = body.get("user")
         if not isinstance(access_token, str) or not isinstance(refresh_token, str) or not isinstance(user, dict):
             raise LoginError(502, "Supabase 인증 서버에서 올바르지 않은 응답을 받았습니다.")
-        # 관리자 계정은 비밀번호가 맞아도 로그인시키지 않는다. (관리자는 구글 로그인만)
-        app_metadata = user.get("app_metadata")
-        has_admin_role = isinstance(app_metadata, dict) and app_metadata.get("role") == "admin"
-        if has_admin_role or is_admin_email(str(user.get("email") or email)):
-            await GoogleAuthService().logout(access_token)
-            raise LoginError(403, ADMIN_LOGIN_MESSAGE)
-        return SupabaseSession(access_token=access_token, refresh_token=refresh_token)
+        # 관리자 메일이면 관리자, 아니면 방문자로 로그인한다.
+        is_admin = is_admin_email(str(user.get("email") or email))
+        return SupabaseSession(access_token=access_token, refresh_token=refresh_token), is_admin
 
     async def signup(self, email: str, password: str) -> SignupResult:
         """Create a visitor account. Raise LoginError with a Korean message."""

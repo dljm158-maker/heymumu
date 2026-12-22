@@ -13,12 +13,14 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-function isSuccessfulLogin(value: unknown): value is { authenticated: true } {
+function isSuccessfulLogin(value: unknown): value is { authenticated: true; is_admin: boolean } {
   return (
     typeof value === "object" &&
     value !== null &&
     "authenticated" in value &&
-    value.authenticated === true
+    value.authenticated === true &&
+    "is_admin" in value &&
+    typeof value.is_admin === "boolean"
   );
 }
 
@@ -39,7 +41,7 @@ const inputClass =
 const outlineButtonClass =
   "border-[#dedede] bg-white text-[14px] text-[#171717] hover:bg-[#f7f7f7] hover:text-[#171717] dark:border-[#4a4e66] dark:bg-[#1e2030] dark:text-[#e6e7ee] dark:hover:bg-[#2a2d40]";
 
-// 이메일·비밀번호 로그인과 회원가입은 방문자용, 구글 로그인은 관리자 전용이다.
+// 이메일·비밀번호와 구글 로그인 모두, 관리자 메일이면 관리자 페이지로, 다른 메일은 방문자로 홈페이지에 간다.
 // googleError: 구글 로그인 취소·실패 코드 (app/login/page.tsx가 주소에서 읽어 넘겨준다)
 export function LoginForm({ googleError }: { googleError?: string }) {
   const router = useRouter();
@@ -106,7 +108,7 @@ export function LoginForm({ googleError }: { googleError?: string }) {
         return;
       }
 
-      router.push("/");
+      router.push(responseBody.is_admin ? "/admin" : "/");
     } catch (error) {
       setErrorMessage(
         error instanceof TypeError
@@ -227,10 +229,10 @@ export function LoginForm({ googleError }: { googleError?: string }) {
               aria-hidden="true"
               className="flex items-center gap-3 text-[12px] text-[#8a8a8a] before:h-px before:flex-1 before:bg-[#e8e8e8] after:h-px after:flex-1 after:bg-[#e8e8e8] dark:text-[#a3a7ba] dark:before:bg-[#353850] dark:after:bg-[#353850]"
             >
-              <span>관리자 전용</span>
+              <span>또는</span>
             </div>
 
-            {/* 관리자 전용. 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 계정이면 /admin으로 돌려보낸다. */}
+            {/* 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 메일이면 /admin, 다른 메일은 홈페이지로 돌려보낸다. */}
             <Button
               className={`h-10 w-full gap-[9px] rounded-[7px] font-[550] ${outlineButtonClass}`}
               nativeButton={false}

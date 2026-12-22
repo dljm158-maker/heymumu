@@ -7,7 +7,7 @@ import { getGoogleUser } from "@/lib/google-auth-api";
 import { useAdminStore } from "@/lib/stores/admin-store";
 import { Button } from "@/components/ui/button";
 
-// /admin 아래 화면은 백엔드가 관리자(구글 로그인)라고 확인한 경우에만 보여 준다. 아니면 로그인 화면으로 보낸다.
+// /admin 아래 화면은 백엔드가 관리자(관리자 메일로 로그인)라고 확인한 경우에만 보여 준다. 아니면 로그인 화면으로 보낸다.
 // 새로고침하면 다시 확인한 뒤 같은 화면을 보여 준다. 백엔드가 응답하지 않으면 내보내지 않고 그 자리에서 다시 시도하게 한다.
 // (화면을 가리는 잠금일 뿐이다. 메일을 읽고 보내는 API는 백엔드에서 따로 관리자 확인을 한다.)
 export function AdminGuard({ children }: { children: ReactNode }) {
