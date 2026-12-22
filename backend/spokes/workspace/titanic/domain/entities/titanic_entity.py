@@ -3,7 +3,7 @@ from typing import Mapping
 
 import pandas as pd
 
-from ...app.use_cases.dtos.titanic_dto import TitanicDto
+from spokes.workspace.titanic.use_cases.dtos.titanic_input_dto import TitanicDto
 
 
 def _is_missing(value) -> bool:

@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from backend.spokes.titanic.app.use_cases.dtos.titanic_dto import PredictRequest, PredictResult
+from spokes.workspace.titanic.use_cases.dtos.titanic_input_dto import PredictRequest, PredictResult
 
 
 class PredictUseCase(ABC):

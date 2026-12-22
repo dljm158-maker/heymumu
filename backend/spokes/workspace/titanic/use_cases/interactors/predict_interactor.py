@@ -2,8 +2,8 @@ from functools import lru_cache
 
 import pandas as pd
 
-from ....domain.entities.titanic_model import TitanicModel
-from .titanic_service import TitanicService, get_model_scores
+from spokes.workspace.titanic.domain.entities.titanic_entity import TitanicModel
+from spokes.workspace.titanic.use_cases.interactors.titanic_interactor import TitanicService, get_model_scores
 
 
 class PredictService:

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from spokes.titanic.domain.strategy.learning_strategy import LearningStrategy
+from spokes.workspace.titanic.domain.strategies.learning_strategy import LearningStrategy
 
 
 class TitanicUseCase(ABC):

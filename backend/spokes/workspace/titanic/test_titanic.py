@@ -2,8 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
-from backend.spokes.titanic.app.services.extract_service import ExtractService
-from backend.spokes.titanic.app.services.titanic_service import TitanicService as LearningService
+from spokes.workspace.titanic.use_cases.interactors.extract_interactor import ExtractService
+from spokes.workspace.titanic.use_cases.interactors.titanic_interactor import TitanicService as LearningService
 
 client = TestClient(app)
 

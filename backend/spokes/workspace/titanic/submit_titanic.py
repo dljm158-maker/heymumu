@@ -4,7 +4,7 @@
 #   python -m spokes.titanic.submit_titanic
 from pathlib import Path
 
-from .app.services.titanic_service import TitanicService
+from spokes.workspace.titanic.use_cases.interactors.titanic_interactor import TitanicService
 
 SUBMISSION_PATH = Path(__file__).resolve().parent / "submission.csv"
 

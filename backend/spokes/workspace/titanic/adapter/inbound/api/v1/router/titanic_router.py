@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
-from ......domain.entities.processing_model import (
+from spokes.workspace.titanic.adapter.inbound.api.v1.schema.titanic_schema import (
     FeatureCatalog,
     ModelScoreList,
     PreprocessRequest,
@@ -10,8 +10,8 @@ from ......domain.entities.processing_model import (
     SurvivalRequest,
     TitanicSummary,
 )
-from ......app.services.preprocess_service import PreprocessService
-from ......app.services.extract_service import ExtractService
+from spokes.workspace.titanic.use_cases.interactors.preprocess_interactor import PreprocessService
+from spokes.workspace.titanic.use_cases.interactors.extract_interactor import ExtractService
 
 router = APIRouter()
 
@@ -65,7 +65,7 @@ def apply_preprocessing(payload: PreprocessRequest) -> PreprocessResult:
 @router.get("/titanic/models")
 def get_models() -> ModelScoreList:
     # 학습 라이브러리(xgboost 등)는 무거워서 서버 시작 때가 아니라 이 주소를 처음 부를 때 불러온다.
-    from ......app.services.titanic_service import get_model_scores
+    from spokes.workspace.titanic.use_cases.interactors.titanic_interactor import get_model_scores
 
     try:
         scores = get_model_scores()
@@ -107,7 +107,7 @@ async def receive_step_stats(payload: StepStatsPayload):
 @router.post("/predict")
 def predict(payload: SurvivalRequest) -> SurvivalPrediction:
     # 학습 라이브러리는 무거워서 이 주소를 처음 부를 때 불러온다.
-    from ......app.services.predict_service import PredictService
+    from spokes.workspace.titanic.use_cases.interactors.predict_interactor import PredictService
 
     try:
         prediction = PredictService().predict(payload.sex, payload.age, payload.pclass)

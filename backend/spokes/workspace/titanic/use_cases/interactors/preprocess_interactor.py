@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from .extract_service import TRAIN_CSV_PATH
+from spokes.workspace.titanic.use_cases.interactors.extract_interactor import TRAIN_CSV_PATH
 
 # ── 피처 화면 전용 기준표. 학습용 titanic_model.py의 나이 경계·호칭 번호와는 다르다. ──
 

@@ -4,17 +4,17 @@ import csv
 
 import pandas as pd
 
-from ....domain.entities.titanic_model import TitanicModel
-from .extract_service import read_train, read_csv
+from spokes.workspace.titanic.domain.entities.titanic_entity import TitanicModel
+from spokes.workspace.titanic.use_cases.interactors.extract_interactor import read_train, read_csv
 
-from ....domain.strategy.learning_strategy import LearningStrategy
-from ....domain.strategy.decision_tree_strategy import DecisionTreeStrategy
-from ....domain.strategy.random_forest_strategy import RandomForestStrategy
-from ....domain.strategy.logistic_regression_strategy import LogisticRegressionStrategy
-from ....domain.strategy.naive_bayes_strategy import NaiveBayesStrategy
-from ....domain.strategy.knn_strategy import KnnStrategy
-from ....domain.strategy.svm_strategy import SvmStrategy
-from ....domain.strategy.xgboost_strategy import XgboostStrategy
+from spokes.workspace.titanic.domain.strategies.learning_strategy import LearningStrategy
+from spokes.workspace.titanic.domain.strategies.decision_tree_strategy import DecisionTreeStrategy
+from spokes.workspace.titanic.domain.strategies.random_forest_strategy import RandomForestStrategy
+from spokes.workspace.titanic.domain.strategies.logistic_regression_strategy import LogisticRegressionStrategy
+from spokes.workspace.titanic.domain.strategies.naive_bayes_strategy import NaiveBayesStrategy
+from spokes.workspace.titanic.domain.strategies.knn_strategy import KnnStrategy
+from spokes.workspace.titanic.domain.strategies.svm_strategy import SvmStrategy
+from spokes.workspace.titanic.domain.strategies.xgboost_strategy import XgboostStrategy
 
 
 class TitanicService:
