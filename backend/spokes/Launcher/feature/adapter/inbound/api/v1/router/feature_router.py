@@ -1,13 +1,13 @@
 from fastapi import APIRouter, HTTPException
 
-from spokes.Launcher.feature.infra.file_storage import StorageConfigError, StorageError
-from spokes.Launcher.feature.model.feature_model import (
+from spokes.Launcher.feature.adapter.outbound.file_storage_adapter import StorageConfigError, StorageError
+from spokes.Launcher.feature.adapter.inbound.api.v1.schema.feature_schema import (
     FileRows,
     RowsRequest,
     UploadRequest,
     UploadResult,
 )
-from spokes.Launcher.feature.service.feature_service import FeatureService
+from spokes.Launcher.feature.use_cases.interactors.feature_interactor import FeatureService
 
 router = APIRouter(prefix="/feature")
 

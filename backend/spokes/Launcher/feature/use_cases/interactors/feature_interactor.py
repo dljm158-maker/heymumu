@@ -8,7 +8,7 @@ import pandas as pd
 import xlrd
 from openpyxl.utils.exceptions import InvalidFileException
 
-from spokes.Launcher.feature.infra.file_storage import (
+from spokes.Launcher.feature.adapter.outbound.file_storage_adapter import (
     LocalFileStorage,
     SupabaseFileStorage,
     get_file_storage,

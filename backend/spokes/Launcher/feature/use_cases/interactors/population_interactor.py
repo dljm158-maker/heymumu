@@ -2,13 +2,13 @@
 # 로컬 data 폴더(backend/spokes/Launcher/feature/data)에 '{원본 이름}_clean.csv'로 저장한다. 원본 파일은 바꾸지 않는다.
 #
 # 단독 실행 (backend 폴더에서, data 폴더에 있는 파일 이름을 넣는다):
-#   python -m spokes.Launcher.feature.service.population_service pop_in_seoul.xls
+#   python -m spokes.Launcher.feature.use_cases.interactors.population_interactor pop_in_seoul.xls
 from pathlib import Path
 
 import pandas as pd
 
-from spokes.Launcher.feature.infra import file_storage
-from spokes.Launcher.feature.service.feature_service import EXCEL_ENGINES
+from spokes.Launcher.feature.adapter.outbound import file_storage_adapter as file_storage
+from spokes.Launcher.feature.use_cases.interactors.feature_interactor import EXCEL_ENGINES
 
 # 맨 위 3줄이 헤더다. (예: 인구 / 합계 / 계)
 HEADER_ROWS = 3
@@ -65,7 +65,7 @@ if __name__ == "__main__":
     import sys
 
     if len(sys.argv) != 2:
-        print("사용법: python -m spokes.Launcher.feature.service.population_service <data 폴더의 엑셀 파일 이름>")
+        print("사용법: python -m spokes.Launcher.feature.use_cases.interactors.population_interactor <data 폴더의 엑셀 파일 이름>")
         sys.exit(1)
     try:
         saved_path = PopulationService().clean_header(sys.argv[1])

@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from spokes.Launcher.feature.controller.feature_controller import router as feature_router
+from spokes.Launcher.feature.adapter.inbound.api.v1.router.feature_router import router as feature_router
 from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, MailSendError, MailService
 from spokes.admin.mail.adapter.inbound.api.v1.router.admin_router import router as admin_router
 from shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router
@@ -79,7 +79,7 @@ app.add_middleware(
 # 타이타닉 API (backend/spokes/titanic/controller)
 app.include_router(titanic_router)
 
-# 피처 작업 API (backend/spokes/Launcher/feature/controller)
+# 피처 작업 API (backend/spokes/Launcher/feature/adapter/inbound/api/v1/router)
 app.include_router(feature_router)
 
 # 서울 CCTV 배분 조건 확인 API (backend/spokes/seoul/controller)

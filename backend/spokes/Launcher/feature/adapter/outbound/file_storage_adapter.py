@@ -12,7 +12,7 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-LOCAL_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+LOCAL_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 DEFAULT_BUCKET = "feature-uploads"
 REQUEST_TIMEOUT_SECONDS = 15.0
 
