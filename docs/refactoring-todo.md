@@ -56,8 +56,9 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 
 ## 7. 백엔드·프론트엔드 구동 점검에서 발견 (2026-12-22)
 
-- [ ] titanic `GET /titanic/train`, `/titanic/test`, `/titanic/survivors`가 `null`을 돌려줌. 프론트 `lib/titanic-api.ts`도 뼈대 함수라 해당 페이지는 열리지만 데이터가 없음
-- [ ] 프론트가 부르지 않는 백엔드 경로: `POST /seoul/allocation`, `POST /seoul/allocation-check`, `POST /titanic`, `GET /feature`, `GET /login`. 쓸지 정리할지 정한다 (`GET /auth/google/callback`은 구글이 부르므로 정상)
+- [ ] titanic `GET /titanic/train`, `/titanic/test`, `/titanic/survivors`가 `null`을 돌려줌(리팩토링 전 `7c3647f`부터 `return None`). `/titanic/test`·`/titanic/survivors` 페이지는 이 API를 부르지 않고 빈 표만 보여 줌
+- [ ] 프론트가 부르지 않는 백엔드 경로: `POST /seoul/allocation`, `POST /seoul/allocation-check`, `GET /feature`, `GET /login`. 쓸지 정리할지 정한다 (`GET /auth/google/callback`은 구글이 부르므로 정상, `POST /titanic`은 `/titanic` 페이지가 열릴 때 부름)
 - [ ] `frontend/.env.local`에 `GOOGLE_MAP_API_KEY`가 있음. 프론트 코드에서는 쓰지 않고 `NEXT_PUBLIC_`이 아니라 브라우저로 나가지는 않지만, 비밀값은 백엔드 `.env`에만 두는 규칙과 맞지 않음
 - [ ] `frontend/next.config.ts`에 Vite 시절의 `VITE_API_BASE_URL` 대체값이 남아 있음
-- [ ] 프론트 페이지 점검은 서버 렌더링 결과(HTTP 상태·오류 문구)만 봤음. 브라우저 콘솔 오류와 화면 동작은 직접 확인 필요
+- [ ] 로그인하지 않은 상태에서 모든 페이지가 `GET /api/auth/me`를 두 번 부르고 401을 받아 브라우저 콘솔에 "Failed to load resource"가 2줄씩 남음. 동작 문제는 없지만, 비로그인 상태를 401이 아닌 응답으로 돌려줄지 정한다
+- [ ] `/cctv/analysis`를 `?view=` 없이 바로 열면 "찾는 그래프가 없습니다" 안내만 나옴(설계대로). 기본 그래프를 보여 줄지 정한다
