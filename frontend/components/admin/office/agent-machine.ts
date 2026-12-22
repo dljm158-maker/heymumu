@@ -1,6 +1,6 @@
 import type { AgentConfig, AgentId } from "@/lib/agents.config";
-import { DESKS, distance, findPath, REST_SPOT_IDS, REST_SPOTS, waypoint } from "@/components/admin/office/office-layout";
-import type { DeskSpot, PathStep, Point, RestSpotId, WaypointId } from "@/components/admin/office/office-layout";
+import { distance, findPath, REST_SPOT_IDS, REST_SPOTS, STATIONS, waypoint } from "@/components/admin/office/office-layout";
+import type { PathStep, Point, RestSpotId, Station, WaypointId } from "@/components/admin/office/office-layout";
 
 export type AgentState = "SITTING_WORKING" | "STANDING_IDLE" | "WALKING" | "RESTING";
 export type AgentStatus = { state: AgentState; activity: string };
@@ -46,7 +46,7 @@ export class AgentMachine {
   target: Target;
 
   private readonly priority: number;
-  private readonly desk: DeskSpot;
+  private readonly station: Station;
   private base: Point; // 길 위의 위치. 실제 위치(position)는 여기에 차선 간격을 더한 값이다.
   private lane: Point = { x: 0, z: 0 };
   private path: PathStep[] = [];
@@ -57,11 +57,13 @@ export class AgentMachine {
   constructor(agent: AgentConfig, priority: number) {
     this.agent = agent;
     this.priority = priority;
-    this.desk = DESKS[agent.desk];
-    this.target = { state: "SITTING_WORKING", waypoint: `seat:${agent.desk}`, restSpot: null };
-    this.base = { ...this.desk.seat };
-    this.position = { ...this.desk.seat };
-    this.heading = this.desk.heading;
+    this.station = STATIONS[agent.id];
+    this.target = { state: "SITTING_WORKING", waypoint: `seat:${agent.id}`, restSpot: null };
+    this.base = { ...this.station.seat };
+    this.position = { ...this.station.seat };
+    this.heading = this.station.heading;
+    // 서서 일하는 사람은 처음부터 서 있다.
+    this.sitting = this.station.sits ? 1 : 0;
     this.activity = agent.workLines[0];
     this.secondsLeft = stateSeconds();
   }
@@ -102,11 +104,11 @@ export class AgentMachine {
   }
 
   private goWork(): void {
-    this.go({ state: "SITTING_WORKING", waypoint: `seat:${this.agent.desk}`, restSpot: null }, "자리로 돌아가는 중");
+    this.go({ state: "SITTING_WORKING", waypoint: `seat:${this.agent.id}`, restSpot: null }, "자리로 돌아가는 중");
   }
 
   private goStand(): void {
-    this.go({ state: "STANDING_IDLE", waypoint: `stand:${this.agent.desk}`, restSpot: null }, "자리에서 일어나는 중");
+    this.go({ state: "STANDING_IDLE", waypoint: `stand:${this.agent.id}`, restSpot: null }, "자리에서 일어나는 중");
   }
 
   private goRest(others: AgentMachine[]): void {
@@ -146,10 +148,10 @@ export class AgentMachine {
 
   private stay(delta: number): void {
     const spot = this.target.restSpot ? REST_SPOTS[this.target.restSpot] : null;
-    const facing = spot?.heading ?? (this.state === "STANDING_IDLE" ? 0 : this.desk.heading);
+    const facing = spot?.heading ?? this.station.heading;
     this.turn(facing, delta);
     this.moveLane(0, 0, delta);
-    const sits = this.state === "SITTING_WORKING" || spot?.seat !== undefined;
+    const sits = (this.state === "SITTING_WORKING" && this.station.sits) || spot?.seat !== undefined;
     // 돌아선 다음에 앉는다.
     if (sits && Math.abs(angleBetween(this.heading, facing)) < 0.3) {
       this.sitting = Math.min(1, this.sitting + delta / SIT_SECONDS);

@@ -20,6 +20,19 @@ export function AgentAvatar({ look, className }: { look: AgentLook; className?: 
       <ellipse cx={33.5} cy={35.5} fill="#2a1d18" rx={1.9} ry={2.4} />
       <ellipse cx={46.5} cy={35.5} fill="#2a1d18" rx={1.9} ry={2.4} />
       <path d="M36 43q4 3.2 8 0" fill="none" stroke="#c0675b" strokeLinecap="round" strokeWidth={1.6} />
+      {look.glasses && (
+        <g fill="none" stroke="#2a2a30" strokeWidth={1.6}>
+          <circle cx={33.5} cy={35.5} r={4.6} />
+          <circle cx={46.5} cy={35.5} r={4.6} />
+          <path d="M38.1 35h3.8" />
+        </g>
+      )}
+      {look.hat && (
+        <g fill={look.hat}>
+          <path d="M21 30c0-13 8-19 19-19s19 6 19 19z" />
+          <path d="M40 27h24q-2 5-9 5H40z" />
+        </g>
+      )}
     </svg>
   );
 }

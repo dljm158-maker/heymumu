@@ -10,7 +10,7 @@ import type { AgentId } from "@/lib/agents.config";
 // 전용 화면이 있는 에이전트. 여기에 없으면 '준비 중' 역할 화면(AgentDetail)을 보여 준다.
 const WORKSPACES: Partial<Record<AgentId, ComponentType>> = {
   "mail-manager": MailWorkspace,
-  "content-planner": PersonaWorkspace,
+  producer: PersonaWorkspace,
 };
 
 // 에이전트마다 상세 화면 주소를 미리 만든다. (예: /admin/mail-manager)

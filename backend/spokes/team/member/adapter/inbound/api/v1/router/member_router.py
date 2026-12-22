@@ -1,19 +1,31 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
-from shared.auth.adapter.inbound.api.v1.router.google_auth_router import require_member_setup
+from shared.auth.adapter.inbound.api.v1.router.google_auth_router import require_admin, require_member, require_member_setup
 from shared.auth.adapter.outbound.auth_adapter import LoginError
 from shared.auth.adapter.outbound.google_auth_adapter import GoogleAuthService
 from shared.auth.use_cases.interactors.auth_interactor import MemberSession
 from spokes.team.member.adapter.inbound.api.v1.schema.member_schema import (
+    AddressBookDeleteResult,
+    AddressBookEntry,
+    AddressBookInput,
+    AddressBookResult,
     MemberProfile,
     PasswordChangeRequest,
     PasswordChangeResult,
 )
+from spokes.team.member.adapter.outbound.repositories.supabase_member_repository import MemberRepositoryError
 from spokes.team.member.use_cases.interactors.member_interactor import MemberInteractor
 
 # 팀원(명단 회원)과 관리자가 쓰는 API. 요청을 받아 검사·유스케이스 호출 후 응답을 돌려준다.
 router = APIRouter()
+
+# 관리자 전용 API (주소록 추가·수정·삭제). 라우터 전체에 공통 관리자 검사를 건다.
+admin_router = APIRouter(dependencies=[Depends(require_admin)])
+
+
+def _fail(error: MemberRepositoryError) -> HTTPException:
+    return HTTPException(status_code=error.status_code, detail=error.message, headers={"Cache-Control": "no-store"})
 
 
 # My Page의 내 정보. 비밀번호 설정 전인 회원도 볼 수 있다.
@@ -32,3 +44,37 @@ async def change_my_password(payload: PasswordChangeRequest, member: MemberSessi
     response = JSONResponse({"logged_out": True}, headers={"Cache-Control": "no-store"})
     GoogleAuthService().clear_session_cookies(response)
     return response
+
+
+# 주소록 목록: 로그인한 명단 회원과 관리자만. (비밀번호 설정 전 회원과 명단 밖은 막힌다)
+@router.get("/address-book", response_model=AddressBookResult)
+async def get_address_book(member: MemberSession = Depends(require_member)) -> AddressBookResult:
+    try:
+        return await MemberInteractor().address_book(member)
+    except MemberRepositoryError as error:
+        raise _fail(error) from error
+
+
+@admin_router.post("/address-book", response_model=AddressBookEntry)
+async def add_address_book_entry(payload: AddressBookInput) -> AddressBookEntry:
+    try:
+        return await MemberInteractor().add_entry(payload)
+    except MemberRepositoryError as error:
+        raise _fail(error) from error
+
+
+@admin_router.patch("/address-book/{entry_id}", response_model=AddressBookEntry)
+async def update_address_book_entry(entry_id: int, payload: AddressBookInput) -> AddressBookEntry:
+    try:
+        return await MemberInteractor().update_entry(entry_id, payload)
+    except MemberRepositoryError as error:
+        raise _fail(error) from error
+
+
+@admin_router.delete("/address-book/{entry_id}", response_model=AddressBookDeleteResult)
+async def delete_address_book_entry(entry_id: int) -> AddressBookDeleteResult:
+    try:
+        await MemberInteractor().delete_entry(entry_id)
+    except MemberRepositoryError as error:
+        raise _fail(error) from error
+    return AddressBookDeleteResult(deleted=True)

@@ -29,30 +29,59 @@ function softSpot(context: CanvasRenderingContext2D, x: number, y: number, radiu
   context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
-export function carpetTexture(): THREE.CanvasTexture {
-  const texture = canvasTexture(512, 512, (context) => {
-    context.fillStyle = "#5a5c60";
-    context.fillRect(0, 0, 512, 512);
-    speckle(context, 512, 26000, ["#4a4c50", "#6b6d72", "#525459", "#777a80", "#434549"], 3);
-  });
+function repeating(texture: THREE.CanvasTexture, x: number, y: number): THREE.CanvasTexture {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(5, 3.4);
+  texture.repeat.set(x, y);
   return texture;
 }
 
-export function concreteTexture(base: string, light: string, dark: string): THREE.CanvasTexture {
-  return canvasTexture(512, 256, (context) => {
-    context.fillStyle = base;
-    context.fillRect(0, 0, 512, 256);
-    context.globalAlpha = 0.16;
-    for (let index = 0; index < 90; index += 1) {
-      const color = index % 2 ? light : dark;
-      softSpot(context, Math.random() * 512, Math.random() * 256, 20 + Math.random() * 60, color, `${color}00`);
+// 주황빛 나무 마루. 한 장이 가로 2m × 세로 2m이다.
+export function floorTexture(size: number): THREE.CanvasTexture {
+  const texture = canvasTexture(256, 256, (context) => {
+    const colors = ["#e8a95f", "#e3a157", "#eeb36a", "#dc9a50"];
+    for (let row = 0; row < 8; row += 1) {
+      let x = row % 2 ? -64 : 0;
+      for (let plank = 0; x < 256; plank += 1) {
+        const length = 96 + ((row * 3 + plank * 5) % 4) * 24;
+        context.fillStyle = colors[(row + plank) % colors.length];
+        context.fillRect(x, row * 32, length, 32);
+        context.fillStyle = "rgba(120,60,20,0.35)";
+        context.fillRect(x, row * 32, 2, 32);
+        x += length;
+      }
+      context.fillStyle = "rgba(120,60,20,0.3)";
+      context.fillRect(0, row * 32 + 30, 256, 2);
     }
-    context.globalAlpha = 0.25;
-    speckle(context, 512, 2500, [light, dark], 1.4);
+    context.globalAlpha = 0.12;
+    speckle(context, 256, 1800, ["#b8763a", "#f6c88a"], 1.6);
   });
+  return repeating(texture, size / 2, size / 2);
+}
+
+// 회색 바닥 타일. 한 칸이 0.7m다.
+export function tileTexture(width: number, depth: number): THREE.CanvasTexture {
+  const texture = canvasTexture(128, 128, (context) => {
+    context.fillStyle = "#cdd5de";
+    context.fillRect(0, 0, 128, 128);
+    context.fillStyle = "#dfe5ec";
+    context.fillRect(4, 4, 56, 56);
+    context.fillRect(68, 68, 56, 56);
+    context.fillStyle = "#a9b4c1";
+    context.fillRect(0, 62, 128, 4);
+    context.fillRect(62, 0, 4, 128);
+  });
+  return repeating(texture, width / 1.4, depth / 1.4);
+}
+
+// 단색 카펫 (잔무늬만 넣는다)
+export function fabricTexture(base: string, light: string, dark: string, width: number, depth: number): THREE.CanvasTexture {
+  const texture = canvasTexture(256, 256, (context) => {
+    context.fillStyle = base;
+    context.fillRect(0, 0, 256, 256);
+    speckle(context, 256, 7000, [light, dark], 1.8);
+  });
+  return repeating(texture, width / 2, depth / 2);
 }
 
 export function woodTexture(): THREE.CanvasTexture {
@@ -100,34 +129,46 @@ export function landscapeTexture(): THREE.CanvasTexture {
   });
 }
 
-export function posterTexture(): THREE.CanvasTexture {
-  return canvasTexture(320, 448, (context) => {
-    context.fillStyle = "#f6f6f3";
-    context.fillRect(0, 0, 320, 448);
-    context.fillStyle = "#17181c";
-    context.textAlign = "center";
-    const lines: [string, number, number][] = [
-      ["THE WAY TO", 34, 92],
-      ["GREAT", 78, 168],
-      ["WORK", 78, 240],
-      ["IS TO", 34, 288],
-      ["LOVE", 96, 372],
-      ["WHAT YOU DO", 34, 416],
-    ];
-    lines.forEach(([text, size, y]) => {
-      context.font = `900 ${size}px Arial, sans-serif`;
-      context.fillText(text, 160, y);
+// 꽃 그림 (갤러리 액자)
+export function flowerTexture(): THREE.CanvasTexture {
+  return canvasTexture(256, 320, (context) => {
+    context.fillStyle = "#f3ead8";
+    context.fillRect(0, 0, 256, 320);
+    context.fillStyle = "#4f8a3c";
+    context.fillRect(124, 150, 8, 140);
+    context.fillRect(92, 190, 40, 7);
+    const petals = ["#e86f8f", "#f2a3b8", "#f7c948"];
+    [
+      [128, 120, 46],
+      [80, 170, 30],
+      [176, 180, 28],
+    ].forEach(([x, y, radius], index) => {
+      context.fillStyle = petals[index % petals.length];
+      for (let petal = 0; petal < 6; petal += 1) {
+        const angle = (petal / 6) * Math.PI * 2;
+        context.beginPath();
+        context.arc(x + Math.cos(angle) * radius * 0.6, y + Math.sin(angle) * radius * 0.6, radius * 0.45, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.fillStyle = "#f7c948";
+      context.beginPath();
+      context.arc(x, y, radius * 0.3, 0, Math.PI * 2);
+      context.fill();
     });
+    context.fillStyle = "#8a5a3a";
+    context.fillRect(80, 280, 96, 30);
   });
 }
 
-export type ScreenKind = "mail" | "planning" | "document" | "chart";
+export type ScreenKind = "mail" | "planning" | "document" | "chart" | "game" | "design";
 
 const SCREEN_COLORS: Record<ScreenKind, [string, string]> = {
   mail: ["#2b1a6b", "#d9569b"],
   planning: ["#123a7a", "#3fa3e8"],
   document: ["#253047", "#3b4a68"],
   chart: ["#10233f", "#1c4668"],
+  game: ["#1b1440", "#3a1f6b"],
+  design: ["#eef1f6", "#dfe6f1"],
 };
 
 export function screenTexture(kind: ScreenKind): THREE.CanvasTexture {
@@ -163,6 +204,21 @@ export function screenTexture(kind: ScreenKind): THREE.CanvasTexture {
       for (let row = 0; row < 10; row += 1) {
         rect(row === 3 || row === 6 ? "#e9776f" : "#a4acba", 88, 34 + row * 16, 90 + ((row * 41) % 56), 5);
       }
+    } else if (kind === "game") {
+      // 게임 화면: 하늘, 땅, 캐릭터와 점수
+      rect("#3fa3e8", 0, 0, 320, 120);
+      rect("#4f9a3c", 0, 120, 320, 80);
+      rect("#8a5a3a", 0, 150, 320, 50);
+      rect("#ffd166", 140, 92, 24, 28);
+      rect("#ee7f78", 220, 100, 30, 20);
+      rect("rgba(255,255,255,0.85)", 12, 10, 90, 14);
+    } else if (kind === "design") {
+      // 디자인 도구: 왼쪽 도구 막대, 가운데 도형, 오른쪽 색 견본
+      rect("#2b3040", 0, 0, 28, 200);
+      rect("#ffffff", 50, 24, 190, 152);
+      rect("#ee7f78", 80, 50, 70, 70);
+      rect("#7fa8f0", 130, 90, 80, 60);
+      ["#ffd166", "#5ec9a4", "#ee7f78", "#7fa8f0"].forEach((color, index) => rect(color, 262, 30 + index * 36, 40, 26));
     } else {
       [40, 72, 58, 96, 84, 122].forEach((height, index) => {
         rect(index === 5 ? "#ffd166" : "#5ec9a4", 40 + index * 42, 172 - height, 26, height);

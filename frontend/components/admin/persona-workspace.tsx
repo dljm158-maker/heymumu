@@ -15,10 +15,10 @@ const STATUS_VIEW: Record<PersonaService["status"], { label: string; className: 
   planned: { label: "계획", className: "border-[#8b91a0] text-[#586273] dark:border-[#6a6e86] dark:text-[#a3a7ba]" },
 };
 
-// /admin/content-planner: 콘텐츠 기획자가 페르소나(사주 등) 페이지를 관리하는 화면.
+// /admin/producer: 프로듀서가 페르소나(사주 등) 페이지를 관리하는 화면.
 // 관리 화면을 그대로 두고 확인할 수 있게 방문자 페이지는 새 탭으로 연다.
 export function PersonaWorkspace() {
-  const agent = findAgent("content-planner");
+  const agent = findAgent("producer");
   if (!agent) return null;
 
   return (

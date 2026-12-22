@@ -4,7 +4,8 @@ import type { AgentId } from "@/lib/agents.config";
 import { AgentMachine, updateConversations } from "@/components/admin/office/agent-machine";
 import type { AgentStatus } from "@/components/admin/office/agent-machine";
 import { OfficeCharacter } from "@/components/admin/office/office-character";
-import { DESK_CLUSTER, DESKS, distance, ROOM } from "@/components/admin/office/office-layout";
+import { distance, LANDMARKS, ROOM, STATIONS } from "@/components/admin/office/office-layout";
+import type { LandmarkId } from "@/components/admin/office/office-layout";
 import { buildRoom } from "@/components/admin/office/office-room";
 
 export type AgentLabels = { bubble: HTMLElement; tag: HTMLElement };
@@ -13,6 +14,7 @@ export type OfficeSceneOptions = {
   container: HTMLElement;
   canvas: HTMLCanvasElement;
   labels: Map<AgentId, AgentLabels>;
+  landmarks: Map<LandmarkId, HTMLElement>;
   reducedMotion: boolean;
   onStatus: (id: AgentId, status: AgentStatus) => void;
   onSelect: (id: AgentId) => void;
@@ -23,9 +25,12 @@ export type OfficeScene = {
   dispose: () => void;
 };
 
-const HORIZONTAL_FOV = 50;
 const CHAIR_PUSH = 0.42; // 일어날 때 의자가 뒤로 밀리는 거리
 const LABEL_GAP = 4;
+const FRAME_MARGIN = 1.04; // 사무실 둘레 여백
+// 카메라는 (+x, +z) 모서리 쪽 위에서 비스듬히(약 30도) 내려다본다.
+const CAMERA_DIRECTION = new THREE.Vector3(1, 0.82, 1).normalize();
+const CAMERA_TARGET = new THREE.Vector3(0, 0.4, 0);
 
 type LabelBox = { left: number; top: number; width: number; height: number };
 type Actor = {
@@ -33,7 +38,7 @@ type Actor = {
   character: OfficeCharacter;
   labels: AgentLabels;
   status: string;
-  labelTops: number[]; // 지금 화면에 보이는 말풍선·이름표의 세로 위치
+  labelTops: (number | undefined)[]; // 지금 화면에 보이는 말풍선·이름표의 세로 위치
 };
 
 function overlaps(a: LabelBox, b: LabelBox): boolean {
@@ -47,18 +52,20 @@ function overlaps(a: LabelBox, b: LabelBox): boolean {
 
 // 3D 사무실을 만들고 매 프레임 움직인다. WebGL을 쓸 수 없으면 오류를 던진다.
 export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
-  const { container, canvas, labels, reducedMotion, onStatus, onSelect } = options;
+  const { container, canvas, labels, landmarks, reducedMotion, onStatus, onSelect } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 60);
-  camera.position.set(0.7, 6.7, 10.5);
-  camera.lookAt(-0.05, 0.4, -0.1);
+  // 원근감 없는 카메라: 이미지처럼 반듯한 아이소메트릭으로 보인다. 화면 크기에 맞춰 resize()가 범위를 정한다.
+  const camera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.1, 100);
+  camera.position.copy(CAMERA_TARGET).addScaledVector(CAMERA_DIRECTION, 40);
+  camera.lookAt(CAMERA_TARGET);
+  camera.updateMatrixWorld();
   addLights(scene);
 
   const room = buildRoom();
@@ -87,11 +94,7 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
     height = container.clientHeight;
     if (width === 0 || height === 0) return;
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    // 화면이 좁아져도 사무실 좌우가 잘리지 않게 가로 시야각을 고정한다.
-    const half = Math.tan(THREE.MathUtils.degToRad(HORIZONTAL_FOV / 2));
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(half / camera.aspect));
-    camera.updateProjectionMatrix();
+    fitCamera(camera, width / height);
     actors.forEach((actor) => {
       actor.labelTops = [];
     });
@@ -120,13 +123,15 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
 
   // 앉으면 의자를 책상 쪽으로 당기고, 일어나면 뒤로 민다.
   function moveChair(machine: AgentMachine, delta: number): void {
-    const { desk } = machine.agent;
-    const { seat, heading } = DESKS[desk];
-    const chair = room.chairs.get(desk);
+    const chair = room.chairs.get(machine.id);
     if (!chair) return;
+    const { seat, heading } = STATIONS[machine.id];
     const seated = distance(machine.position, seat) < 0.1 ? machine.sitting : 0;
-    const wanted = seat.z - Math.cos(heading) * CHAIR_PUSH * (1 - seated);
-    chair.position.z = delta === 0 ? wanted : THREE.MathUtils.damp(chair.position.z, wanted, 10, delta);
+    const push = CHAIR_PUSH * (1 - seated);
+    const wantedX = seat.x - Math.sin(heading) * push;
+    const wantedZ = seat.z - Math.cos(heading) * push;
+    chair.position.x = delta === 0 ? wantedX : THREE.MathUtils.damp(chair.position.x, wantedX, 10, delta);
+    chair.position.z = delta === 0 ? wantedZ : THREE.MathUtils.damp(chair.position.z, wantedZ, 10, delta);
   }
 
   // 3D 위치를 화면 좌표로 바꿔 말풍선과 이름표를 옮긴다. 겹치면 뒤에 있는 것을 위로 민다.
@@ -136,27 +141,38 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
     return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height };
   }
 
+  // 이름표는 발밑에 늘 보이고, 말풍선은 마우스를 올린 에이전트만 머리 위에 보인다.
+  // 겹치면 뒤에 있는 것을 위로 민다. 화면에서 앞쪽은 x + z가 큰 쪽이다.
   function placeLabels(delta: number): void {
     const placed: LabelBox[] = [];
+    for (const [id, element] of landmarks) {
+      const { x, y, z } = LANDMARKS[id];
+      const spot = toScreen(x, y, z);
+      const box = clampBox(element, spot.x, spot.y - element.offsetHeight);
+      placed.push(box);
+      element.style.transform = `translate(${box.left.toFixed(1)}px, ${box.top.toFixed(1)}px)`;
+      element.style.visibility = "visible";
+    }
     [...actors]
-      .sort((a, b) => b.machine.position.z - a.machine.position.z)
+      .sort((a, b) => b.machine.position.x + b.machine.position.z - (a.machine.position.x + a.machine.position.z))
       .forEach((actor) => {
         const { machine, character } = actor;
         const { bubble, tag } = actor.labels;
         const { x, z } = machine.position;
         const head = toScreen(x, character.headTop, z);
-        const feet = toScreen(x, 0, z + 0.3);
-        // 책상 뒤에 있으면 발밑이 책상에 가려지므로 이름표를 말풍선 위에 둔다.
-        const behindDesk = z < DESK_CLUSTER.z && Math.abs(x - DESK_CLUSTER.x) < DESK_CLUSTER.deskWidth + 0.4;
-        const bubbleTop = head.y - bubble.offsetHeight - 8;
+        const feet = toScreen(x, 0, z);
+        const showBubble = hovered === machine.id;
         const wanted = [
-          { element: bubble, centerX: head.x, top: bubbleTop },
-          { element: tag, centerX: feet.x, top: behindDesk ? bubbleTop - tag.offsetHeight - LABEL_GAP : feet.y + 6 },
+          { element: tag, centerX: feet.x, top: feet.y + 4, shown: true },
+          { element: bubble, centerX: head.x, top: head.y - bubble.offsetHeight - 6, shown: showBubble },
         ];
-        wanted.forEach(({ element, centerX, top }, index) => {
-          const box: LabelBox = { left: 0, top: 0, width: element.offsetWidth, height: element.offsetHeight };
-          box.left = THREE.MathUtils.clamp(centerX - box.width / 2, 4, Math.max(4, width - box.width - 4));
-          box.top = THREE.MathUtils.clamp(top, 4, Math.max(4, height - box.height - 4));
+        wanted.forEach(({ element, centerX, top, shown }, index) => {
+          if (!shown) {
+            element.style.visibility = "hidden";
+            actor.labelTops[index] = undefined;
+            return;
+          }
+          const box = clampBox(element, centerX, top);
           for (let tries = 0; tries < placed.length; tries += 1) {
             const hit = placed.find((other) => overlaps(box, other));
             if (!hit) break;
@@ -170,6 +186,13 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
           element.style.visibility = "visible";
         });
       });
+  }
+
+  function clampBox(element: HTMLElement, centerX: number, top: number): LabelBox {
+    const box: LabelBox = { left: 0, top: 0, width: element.offsetWidth, height: element.offsetHeight };
+    box.left = THREE.MathUtils.clamp(centerX - box.width / 2, 4, Math.max(4, width - box.width - 4));
+    box.top = THREE.MathUtils.clamp(top, 4, Math.max(4, height - box.height - 4));
+    return box;
   }
 
   const raycaster = new THREE.Raycaster();
@@ -237,19 +260,55 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
   };
 }
 
+// 사무실 모서리와 벽 윗부분이 모두 화면에 들어오도록 카메라 범위를 맞춘다.
+const FRAME_POINTS = (() => {
+  const edge = ROOM.max + 0.25;
+  const points: THREE.Vector3[] = [];
+  for (const x of [-edge, edge]) for (const z of [-edge, edge]) points.push(new THREE.Vector3(x, -0.32, z));
+  for (const [x, z] of [[-edge, -edge], [edge, -edge], [-edge, edge]]) points.push(new THREE.Vector3(x, ROOM.wallHeight + 0.1, z));
+  return points;
+})();
+
+function fitCamera(camera: THREE.OrthographicCamera, aspect: number): void {
+  const local = new THREE.Vector3();
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const point of FRAME_POINTS) {
+    local.copy(point).applyMatrix4(camera.matrixWorldInverse);
+    minX = Math.min(minX, local.x);
+    maxX = Math.max(maxX, local.x);
+    minY = Math.min(minY, local.y);
+    maxY = Math.max(maxY, local.y);
+  }
+  let frameWidth = (maxX - minX) * FRAME_MARGIN;
+  let frameHeight = (maxY - minY) * FRAME_MARGIN;
+  if (frameWidth / frameHeight > aspect) frameHeight = frameWidth / aspect;
+  else frameWidth = frameHeight * aspect;
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  camera.left = centerX - frameWidth / 2;
+  camera.right = centerX + frameWidth / 2;
+  camera.top = centerY + frameHeight / 2;
+  camera.bottom = centerY - frameHeight / 2;
+  camera.updateProjectionMatrix();
+}
+
 function addLights(scene: THREE.Scene): void {
-  scene.add(new THREE.HemisphereLight("#eef4ff", "#5c5a58", 1.5));
-  const sun = new THREE.DirectionalLight("#fff1dc", 2.6);
-  sun.position.set(-4.5, 8.5, 5.5);
-  sun.target.position.set(0, 0, -0.4);
+  scene.add(new THREE.HemisphereLight("#fff8ec", "#b39a80", 1.9));
+  const sun = new THREE.DirectionalLight("#fff1dc", 2.1);
+  sun.position.set(-6, 12, 7);
+  sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.025;
   sun.shadow.radius = 4;
-  Object.assign(sun.shadow.camera, { left: ROOM.minX - 2, right: ROOM.maxX + 2, top: 6, bottom: -6, near: 1, far: 24 });
-  const fill = new THREE.DirectionalLight("#cfe0ff", 0.6);
-  fill.position.set(6, 5, 6);
+  const reach = ROOM.max + 4;
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40 });
+  const fill = new THREE.DirectionalLight("#dfe9ff", 0.7);
+  fill.position.set(8, 6, 8);
   scene.add(sun, sun.target, fill);
 }
 

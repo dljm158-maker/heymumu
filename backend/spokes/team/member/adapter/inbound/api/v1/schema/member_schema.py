@@ -25,3 +25,31 @@ class PasswordChangeRequest(BaseModel):
 
 class PasswordChangeResult(BaseModel):
     logged_out: bool
+
+
+# 주소록 한 줄. 이름·이메일·팀·담당 기능만 준다. (last_login_at 등은 넣지 않는다)
+class AddressBookEntry(BaseModel):
+    id: int
+    name: str
+    email: str
+    team: str
+    role: str
+
+
+# GET /address-book
+class AddressBookResult(BaseModel):
+    entries: list[AddressBookEntry]
+    teams: list[str]  # 팀 필터와 추가·수정 화면의 선택지
+    can_edit: bool  # 관리자만 추가·수정·삭제
+
+
+# POST /address-book, PATCH /address-book/{entry_id} (관리자)
+class AddressBookInput(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+    email: str = Field(min_length=3, max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$")
+    team: str = Field(min_length=1, max_length=20)
+    role: str = Field(default="", max_length=30)
+
+
+class AddressBookDeleteResult(BaseModel):
+    deleted: bool

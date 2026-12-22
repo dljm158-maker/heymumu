@@ -330,6 +330,22 @@ export class OfficeCharacter {
         this.head.add(mesh(lock, hair, side * 0.152, centerY - length * 0.4, 0.02));
       }
     }
+
+    if (look.hat) {
+      // 야구 모자: 머리 위 반구 + 앞으로 나온 챙
+      const hat = this.material(look.hat, 0.7);
+      const crown = new THREE.SphereGeometry(0.19, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1);
+      this.head.add(mesh(crown, hat, 0, centerY + 0.06, -0.005));
+      const brim = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.014, 20, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.1), hat, 0, centerY + 0.065, 0.12);
+      this.head.add(brim);
+    }
+    if (look.glasses) {
+      const frame = this.material("#2a2a30", 0.4);
+      for (const side of [-1, 1]) {
+        this.head.add(mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 18), frame, side * 0.057, centerY - 0.002, 0.16));
+      }
+      this.head.add(mesh(new THREE.BoxGeometry(0.03, 0.006, 0.006), frame, 0, centerY + 0.004, 0.165));
+    }
   }
 
   private buildMug(): THREE.Group {

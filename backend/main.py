@@ -18,6 +18,7 @@ from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, Mai
 from spokes.admin.mail.adapter.inbound.api.v1.router.admin_router import router as admin_router
 from shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router
 from shared.auth.adapter.inbound.api.v1.router.google_auth_router import router as google_auth_router
+from spokes.team.member.adapter.inbound.api.v1.router.member_router import admin_router as member_admin_router
 from spokes.team.member.adapter.inbound.api.v1.router.member_router import router as member_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.crime_router import router as crime_router
@@ -73,7 +74,7 @@ app.add_middleware(
             if origin.strip()
         ],
     ],
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -103,6 +104,9 @@ app.include_router(admin_router)
 
 # 팀원 My Page·주소록·팀 공간 API (backend/spokes/team/member)
 app.include_router(member_router)
+
+# 주소록 추가·수정·삭제 (관리자 전용, backend/spokes/team/member)
+app.include_router(member_admin_router)
 
 
 # 서버 접속 기록에 구글 로그인 인증 코드(?code=...)가 남지 않도록 주소의 ? 뒤를 가린다.
