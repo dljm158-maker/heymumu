@@ -26,36 +26,54 @@
 | 대상 | 형식 | 예 |
 |---|---|---|
 | 기능 폴더 | snake_case | `titanic`, `seoul`, `bus_stop` |
-| 파일 | snake_case + 역할 접미사 | `seoul_controller.py`, `seoul_service.py`, `seoul_model.py` |
-| 클래스 | PascalCase + 역할 접미사 | `SeoulService`, `AllocationBuilder` |
+| 파일 | snake_case + 역할 접미사 | `seoul_router.py`, `seoul_interactor.py`, `seoul_schema.py`, `seoul_entity.py` |
+| 클래스 | PascalCase (아래 "클래스 이름" 참고) | `SeoulInteractor`, `AllocationBuilder` |
 | 함수·변수 | snake_case | `load_data`, `district_name` |
 | 상수 | UPPER_SNAKE_CASE | `DATA_DIR`, `TOTAL_CCTV` |
-| 라우터 변수 | `router`, 등록할 때 `<기능>_router` | `from spokes.seoul.controller.seoul_controller import router as seoul_router` |
+| 라우터 변수 | `router`, 등록할 때 `<기능>_router` | `from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router` |
 
-- [필수] 새 기능 폴더를 만들 때는 `controller/`, `model/`, `service/` 세 폴더만 만든다. (`/mu-mvc`와 같은 규칙)
-  - `data/` 폴더는 만들지 않는다. `strategy/`, `builder/` 같은 다른 폴더는 사용자가 요청할 때만 만든다.
-  - 빈 `__init__.py`는 `model/`과 `service/`에만 둔다.
-- [필수] 기능 폴더 안의 역할 폴더와 파일 접미사를 맞춘다.
+- [필수] 새 기능 폴더는 헥사고날 + 클린 + DDD 구조(`adapter/`, `domain/`, `use_cases/`, `tests/`)로 만든다. 사용자가 기능 폴더를 먼저 만들고 `/mu-clean <경로>`를 실행해 스크립트로 만든다. (`.claude/rules/mu-clean.md`와 같은 규칙)
+  - `data/` 폴더는 스크립트가 만들지 않는다. 사용자가 만든 `data/`와 그 아래 폴더에는 `__init__.py`를 두지 않는다.
+  - `strategy/`, `builder/` 같은 디자인 패턴 폴더는 사용자가 요청할 때만 만든다.
+  - 빈 `__init__.py`는 `backend/spokes` 아래 모든 폴더에 둔다. `data/`와 그 아래, `__pycache__`, `.`으로 시작하는 폴더는 제외한다.
+- [필수] 기능 폴더 안의 역할 폴더와 파일 접미사를 맞춘다. 파일 이름은 폴더가 복수형이어도 단수형이다. (`entities/` → `<기능>_entity.py`)
 
-  | 폴더 | 파일 접미사 | 클래스 접미사 |
+  | 폴더 | 파일 접미사 | 대표 클래스 예 |
   |---|---|---|
-  | `controller/` | `_controller.py` | (라우터만 둔다) |
-  | `service/` | `_service.py` | `Service` |
-  | `model/` | `_model.py` 또는 요청·결과 이름 | `Model`, `Request`, `Result` |
-  | `strategy/` | `_strategy.py` | `Strategy` |
-  | `builder/` | `_builder.py` | `Builder` |
-  | `handler/` | `_handler.py` | `Handler` |
-  | `adapter/` | `_adapter.py` | `Adapter` |
+  | `adapter/inbound/api/v1/router/` | `_router.py` | (라우터만 둔다) |
+  | `adapter/inbound/api/v1/schema/` | `_schema.py` | `SeoulSchema` |
+  | `adapter/inbound/api/v1/presenters/` | `_presenter.py` | `SeoulPresenter` |
+  | `adapter/inbound/api/v1/view_models/` | `_view_model.py` | `SeoulViewModel` |
+  | `adapter/inbound/agent/` | `_agent_controller.py`, `_agent_presenter.py`, `_intent_keywords.py` | `SeoulAgentController` |
+  | `adapter/outbound/` | `_adapter.py` (외부 API·DB에 직접 연결) | `MailAdapter` |
+  | `adapter/outbound/mappers/` | `_mapper.py` | `SeoulMapper` |
+  | `adapter/outbound/orm/` | `_orm.py` | `SeoulOrm` |
+  | `adapter/outbound/repositories/` | `_repository.py` | `SupabaseSeoulRepository` |
+  | `domain/constants/` | `_constant.py` | `SeoulConstant` |
+  | `domain/entities/` | `_entity.py` | `SeoulEntity` |
+  | `domain/vos/` | `_value_object.py` | `SeoulValueObject` |
+  | `use_cases/dtos/` | `_input_dto.py`, `_output_dto.py` | `SeoulInputDto` |
+  | `use_cases/interactors/` | `_interactor.py` | `SeoulInteractor` |
+  | `use_cases/ports/` | `_input_port.py`, `_output_port.py`, `_repository_port.py` | `SeoulInputPort` |
+  | `strategy/` | `_strategy.py` | `EqualStrategy` |
+  | `builder/` | `_builder.py` | `AllocationBuilder` |
+  | `handler/` | `_handler.py` | `ConstraintHandler` |
 
 - [필수] 같은 패턴의 구현체는 공통 접미사를 붙이고 앞에 방식을 쓴다. (`random_forest_strategy.py`의 `RandomForestStrategy`, `equal_strategy.py`의 `EqualStrategy`)
 - [권장] 데이터 파일은 소문자 영어로 짓는다. (`crime.csv`, `cctv.xlsx`, `population.csv`)
+
+### 클래스 이름
+
+- [필수] 파일의 대표 클래스는 파일 이름을 PascalCase로 바꾼 이름을 쓴다. (`abc_input_dto.py` → `AbcInputDto`)
+- [필수] schema 파일에 요청·응답 양식이 여러 개 있으면 `LoginRequest`, `LoginResult`처럼 역할이 보이는 이름을 그대로 쓴다.
+- [필수] 이 규칙은 새로 만드는 파일에 적용한다. 기존 클래스 이름은 사용자가 요청할 때만 바꾼다.
 
 ### 새 파이썬 파일의 기본 클래스
 
 - [필수] `backend/` 아래에 `.py` 파일을 새로 만들면, 파일 생성과 동시에 snake_case 파일명을 PascalCase로 바꾼 이름의 클래스를 하나 만든다.
 - [필수] 클래스에는 `__init__`만 두고 내용은 `pass`로 한다. 메서드, 필드, 부모 클래스, import는 추가하지 않는다.
 - [필수] 그 이상의 코드는 사용자가 승인할 때만 작성한다.
-- 제외: `*_controller.py`(라우터만 둔다), `__init__.py`(빈 파일로 둔다)
+- 제외: `*_router.py`(`router = APIRouter()`만 둔다), `__init__.py`(빈 파일로 둔다)
 - [필수] 사용자가 VS Code 등에서 직접 만든 파일도 같다. 빈 `.py`를 발견하면 묻지 않고 바로 기본 클래스로 채우고, 채운 뒤 알린다. 이미 내용이 있는 파일은 건드리지 않는다.
 - 자동 적용: VS Code 작업 `fill-py-skeleton`(`.vscode/tasks.json`, 폴더를 열 때 실행)이 `.vscode/fill-py-skeleton.ps1`로 `backend/`를 지켜보다가 빈 `.py`가 생기면 즉시 채운다. 이 작업이 꺼져 있으면 Claude가 요청을 받을 때마다 먼저 빈 파일을 찾아 채운다.
 
@@ -63,7 +81,7 @@
   |---|---|
   | `allocation_builder.py` | `AllocationBuilder` |
   | `integer_programming_strategy.py` | `IntegerProgrammingStrategy` |
-  | `allocation_request.py` | `AllocationRequest` |
+  | `seoul_input_dto.py` | `SeoulInputDto` |
 
   ```python
   class AllocationBuilder:
