@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from spokes.seoul.model.crime_analysis_result import (
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.crime_analysis_result import (
     BandPoint,
     ChartCell,
     CorrelationTab,
@@ -14,9 +14,9 @@ from spokes.seoul.model.crime_analysis_result import (
     HistogramBin,
     ScatterPoint,
 )
-from spokes.seoul.model.crime_model import CrimeModel
+from spokes.workspace.seoul.adapter.outbound.repositories.crime_repository import CrimeModel
 
-MERGE_PATH = Path(__file__).resolve().parent.parent / "data" / "derived_data" / "_merge.csv"
+MERGE_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "derived_data" / "_merge.csv"
 
 CRIME_TYPES = ["강간·강제추행", "강도", "살인", "절도", "폭력"]
 PAIR_TYPES = ["강도", "살인", "폭력"]  # '범죄 유형 간 관계'에서 짝지어 볼 유형

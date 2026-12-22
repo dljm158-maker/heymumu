@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "population.csv" # seoul/data/population.csv
+DATA_PATH = Path(__file__).resolve().parent.parent.parent.parent / "data" / "population.csv" # seoul/data/population.csv
 
 
 class PopulationModel:

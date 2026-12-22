@@ -1,4 +1,4 @@
-from spokes.seoul.model.allocation_request import AllocationRequest
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.allocation_request import AllocationRequest
 
 # 화면(folium-section.tsx)의 배분 전략 선택지와 글자까지 같아야 한다.
 STRATEGY_OPTIONS = ["균등 배분", "비례 배분", "가중치 배분", "탐욕 알고리즘", "정수계획법", "유전 알고리즘"]

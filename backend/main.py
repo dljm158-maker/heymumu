@@ -18,9 +18,9 @@ from spokes.Launcher.mail.service.mail_service import MailConfigError, MailSendE
 from spokes.admin.controller.admin_controller import router as admin_router
 from facade.auth.controller.auth_controller import router as auth_router
 from facade.auth.controller.google_auth_controller import router as google_auth_router
-from spokes.seoul.controller.cctv_controller import router as cctv_router
-from spokes.seoul.controller.crime_controller import router as crime_router
-from spokes.seoul.controller.seoul_controller import router as seoul_router
+from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
+from spokes.workspace.seoul.adapter.inbound.api.v1.router.crime_router import router as crime_router
+from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
 from backend.spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 
 load_dotenv(Path(__file__).with_name(".env"))

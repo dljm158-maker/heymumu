@@ -1,9 +1,9 @@
-from spokes.seoul.handler.constraint_handler import ConstraintHandler
-from spokes.seoul.model.allocation_request import AllocationCheckResult, AllocationRequest
-from spokes.seoul.model.allocation_result import AllocationResult, DistrictAllocation
-from spokes.seoul.model.cctv_model import CctvModel
-from spokes.seoul.strategy.allocation_strategy import AllocationStrategy
-from spokes.seoul.strategy.equal_strategy import EqualStrategy
+from spokes.workspace.seoul.handler.constraint_handler import ConstraintHandler
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.allocation_request import AllocationCheckResult, AllocationRequest
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.allocation_result import AllocationResult, DistrictAllocation
+from spokes.workspace.seoul.adapter.outbound.repositories.cctv_repository import CctvModel
+from spokes.workspace.seoul.strategy.allocation_strategy import AllocationStrategy
+from spokes.workspace.seoul.strategy.equal_strategy import EqualStrategy
 
 # 계산할 수 있는 전략. 나머지 전략은 만들면 여기에 추가한다.
 STRATEGIES: dict[str, type[AllocationStrategy]] = {

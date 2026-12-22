@@ -1,6 +1,6 @@
 import heapq
 
-from spokes.seoul.strategy.allocation_strategy import AllocationStrategy
+from spokes.workspace.seoul.strategy.allocation_strategy import AllocationStrategy
 
 
 # 정수계획법: 전체 검거율(= 전체 검거 ÷ 전체 범죄)을 가장 크게 만드는 구별 정수 배분을 찾는다.

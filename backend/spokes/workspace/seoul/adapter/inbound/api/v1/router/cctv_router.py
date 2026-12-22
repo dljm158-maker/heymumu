@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException
 
-from spokes.seoul.model.allocation_request import AllocationCheckResult, AllocationRequest
-from spokes.seoul.model.allocation_result import AllocationResult
-from spokes.seoul.service.allocation_service import AllocationService
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.allocation_request import AllocationCheckResult, AllocationRequest
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.allocation_result import AllocationResult
+from spokes.workspace.seoul.use_cases.interactors.allocation_interactor import AllocationService
 
 # 요청을 받아 서비스를 호출하고 응답을 돌려준다.
 router = APIRouter()

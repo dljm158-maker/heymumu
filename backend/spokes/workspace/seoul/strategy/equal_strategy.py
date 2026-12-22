@@ -1,4 +1,4 @@
-from spokes.seoul.strategy.allocation_strategy import AllocationStrategy
+from spokes.workspace.seoul.strategy.allocation_strategy import AllocationStrategy
 
 
 # 균등 배분: 모든 구에 같은 대수를 주고, 나누어떨어지지 않고 남은 대수는

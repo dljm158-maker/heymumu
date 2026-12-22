@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
-from spokes.seoul.model.crime_analysis_result import CrimeAnalysisResult
-from spokes.seoul.service.crime_service import CrimeService
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.crime_analysis_result import CrimeAnalysisResult
+from spokes.workspace.seoul.use_cases.interactors.crime_interactor import CrimeService
 
 # 요청을 받아 서비스를 호출하고 응답을 돌려준다.
 router = APIRouter()

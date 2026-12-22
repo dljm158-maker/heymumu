@@ -1,7 +1,7 @@
 from typing import Self
 
-from spokes.seoul.handler.constraint_handler import ConstraintHandler
-from spokes.seoul.model.allocation_request import AllocationRequest
+from spokes.workspace.seoul.handler.constraint_handler import ConstraintHandler
+from spokes.workspace.seoul.adapter.inbound.api.v1.schema.allocation_request import AllocationRequest
 
 
 # 배분 조건을 한 가지씩 정한 뒤 build()로 AllocationRequest 하나로 묶는다. (Builder 패턴)

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "cctv.xlsx" # seoul/data/cctv.xlsx
+DATA_PATH = Path(__file__).resolve().parent.parent.parent.parent / "data" / "cctv.xlsx" # seoul/data/cctv.xlsx
 
 
 class CctvModel:

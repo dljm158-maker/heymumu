@@ -62,12 +62,12 @@ class GmapService:
         return payload["results"][0]
 
 
-if __name__ == "__main__": # 터미널에서 좌표를 확인할 때 (python -m spokes.seoul.service.gmap_service)
+if __name__ == "__main__": # 터미널에서 좌표를 확인할 때 (python -m spokes.workspace.seoul.use_cases.interactors.gmap_interactor)
     from pathlib import Path
 
     from dotenv import load_dotenv
 
-    load_dotenv(Path(__file__).resolve().parents[3] / ".env") # backend/.env
+    load_dotenv(Path(__file__).resolve().parents[5] / ".env") # backend/.env
     stations = GmapService().extract_police_station()
     pd.set_option("display.unicode.east_asian_width", True) # 한글 폭에 맞춰 열을 정렬한다
     print(stations[["관서명", "위도", "경도", "자치구"]].to_string())
