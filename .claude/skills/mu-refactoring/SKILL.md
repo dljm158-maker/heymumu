@@ -30,7 +30,7 @@ disable-model-invocation: true
 |---|---|---|
 | Pydantic 요청·응답 양식 (`BaseModel`) | `adapter/inbound/api/v1/schema/` | `cctv_model.py` → `cctv_schema.py` |
 | DB 테이블 클래스 (`__tablename__`, `Base`) | `adapter/outbound/orm/` | `x_orm.py` |
-| 계층 사이에서 값만 전달하는 클래스 (메서드 없는 dataclass 등) | `use_cases/dtos/` | `x_dto.py` |
+| 계층 사이에서 값만 전달하는 클래스 (메서드 없는 dataclass 등) | `use_cases/dtos/` | `x_input_dto.py` 또는 `x_output_dto.py` (스크립트는 `x_dto.py`로 계획하므로 `plan.json`에서 둘 중 하나로 고치고, 애매하면 묻는다) |
 | 업무 규칙이나 핵심 개념을 담은 클래스 | `domain/entities/` | `x_entity.py` |
 
 - 스크립트는 schema·orm·dto만 자동으로 분류한다. 메서드가 있는 클래스, 여러 종류가 섞인 파일은 `ask`로 남긴다.
