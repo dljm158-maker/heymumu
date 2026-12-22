@@ -36,7 +36,7 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - [ ] persona: `domain/vos/persona_value_object.py`와 `domain/value_objects/persona_value_object.py` (같은 파일 이름), `use_cases/ports/*_port.py`와 `use_cases/ports/input|output/`
 - [ ] auth: `adapter/auth_adapter.py`(뼈대)와 `adapter/outbound/auth_adapter.py`(실제 코드)의 이름이 같음
 - [ ] seoul: `use_cases/dtos/seoul_dto.py`가 input/output으로 나누기 전의 뼈대
-- [ ] seoul: `adapter/inbound/api/v1/router/population_router.py`가 빈 파일(원래 빈 controller였음)
+- [ ] seoul: `adapter/inbound/api/v1/router/population_router.py`는 router 뼈대만 있고 주소가 없음(원래 빈 controller였음, `main.py`에 등록 안 됨)
 
 ## 4. 빠진 구조
 
@@ -53,3 +53,11 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - [ ] `strategy/` → `domain/strategies/` (배분 알고리즘 교체)
 - [ ] `handler/` → domain (예산·공정성·제약 업무 규칙 검사)
 - [ ] `builder/` → use_cases (handler를 조립해 배분 과정 진행)
+
+## 7. 백엔드·프론트엔드 구동 점검에서 발견 (2026-12-22)
+
+- [ ] titanic `GET /titanic/train`, `/titanic/test`, `/titanic/survivors`가 `null`을 돌려줌. 프론트 `lib/titanic-api.ts`도 뼈대 함수라 해당 페이지는 열리지만 데이터가 없음
+- [ ] 프론트가 부르지 않는 백엔드 경로: `POST /seoul/allocation`, `POST /seoul/allocation-check`, `POST /titanic`, `GET /feature`, `GET /login`. 쓸지 정리할지 정한다 (`GET /auth/google/callback`은 구글이 부르므로 정상)
+- [ ] `frontend/.env.local`에 `GOOGLE_MAP_API_KEY`가 있음. 프론트 코드에서는 쓰지 않고 `NEXT_PUBLIC_`이 아니라 브라우저로 나가지는 않지만, 비밀값은 백엔드 `.env`에만 두는 규칙과 맞지 않음
+- [ ] `frontend/next.config.ts`에 Vite 시절의 `VITE_API_BASE_URL` 대체값이 남아 있음
+- [ ] 프론트 페이지 점검은 서버 렌더링 결과(HTTP 상태·오류 문구)만 봤음. 브라우저 콘솔 오류와 화면 동작은 직접 확인 필요
