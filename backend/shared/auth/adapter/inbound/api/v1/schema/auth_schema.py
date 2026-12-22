@@ -34,3 +34,5 @@ class GoogleUser(BaseModel):
     email: str
     picture: str | None = None
     is_admin: bool = False
+    # Supabase가 메일 인증을 마쳤는지. 관리자 판단에만 쓰고 응답에는 넣지 않는다.
+    email_verified: bool = Field(default=False, exclude=True)

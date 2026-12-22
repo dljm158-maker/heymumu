@@ -224,4 +224,5 @@ class GoogleAuthService:
             name=str(name),
             email=body["email"],
             picture=picture if isinstance(picture, str) else None,
+            email_verified=bool(body.get("email_confirmed_at")),
         )

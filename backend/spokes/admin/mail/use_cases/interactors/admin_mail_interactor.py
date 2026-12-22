@@ -1,25 +1,17 @@
 import base64
 import binascii
 import re
-from dataclasses import dataclass
 from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 
-from shared.auth.adapter.outbound.google_auth_adapter import (
-    GoogleAuthConfigError,
-    GoogleAuthService,
-    NotLoggedInError,
-    SupabaseSession,
-)
-from shared.auth.adapter.outbound.auth_adapter import is_admin_email
 from spokes.admin.mail.adapter.inbound.api.v1.schema.mailbox_schema import MailboxResult, MailFolder
 from spokes.admin.mail.adapter.inbound.api.v1.schema.send_email_schema import SendEmailRequest, SendEmailResult
 from spokes.admin.mail.adapter.outbound.gmail_adapter import GmailService, MailboxConfigError, MailboxLoginError, MailboxReadError
 from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, MailSendError, MailService
 
 # 관리자 메일 화면(/admin/mail-manager)에서 메일을 보내고 읽는다.
-# - 관리자 확인: 로그인 쿠키의 메일이 관리자 메일과 같아야 한다. (화면 잠금만으로는 막을 수 없다)
+# - 관리자 확인: 라우터에 건 공통 검사(shared/auth의 require_admin)가 먼저 한다. (화면 잠금만으로는 막을 수 없다)
 # - 발송: Resend(MailService, 보내는 주소 hello@meetmooai.com). 답장은 관리자 메일로 오도록 reply_to를 넣는다.
 # - 읽기: 관리자 메일의 Gmail 메일함(GmailService, 읽기 전용).
 
@@ -48,30 +40,10 @@ class AdminMailError(Exception):
         self.message = message
 
 
-@dataclass
-class AdminSession:
-    email: str
-    renewed: SupabaseSession | None  # 로그인이 새로 연장됐으면 쿠키를 바꿔 줘야 한다
-
-
 class AdminMailService:
 
     def __init__(self, admin_email: str):
         self._admin_email = admin_email.strip().lower()
-
-    async def require_admin(self, access_cookie: str | None, refresh_cookie: str | None) -> AdminSession:
-        """Return the admin session. Raise AdminMailError 401 (not logged in) or 403 (not the admin)."""
-        if not self._admin_email:
-            raise AdminMailError(503, "서버에 관리자 메일(ADMIN_EMAIL)이 설정되어 있지 않습니다.")
-        try:
-            user, _, renewed = await GoogleAuthService().get_current_session(access_cookie, refresh_cookie)
-        except GoogleAuthConfigError as error:
-            raise AdminMailError(503, "서버에 Supabase 설정이 없습니다.") from error
-        except NotLoggedInError as error:
-            raise AdminMailError(401, "관리자 로그인이 없거나 만료되었습니다. 다시 관리자 로그인한 뒤 시도해 주세요.") from error
-        if not is_admin_email(user.email):
-            raise AdminMailError(403, "관리자만 메일 기능을 쓸 수 있습니다. 관리자 계정으로 로그인해 주세요.")
-        return AdminSession(email=self._admin_email, renewed=renewed)
 
     async def send(self, request: SendEmailRequest) -> SendEmailResult:
         """Validate the request and send it with Resend. Raise AdminMailError with a Korean message."""

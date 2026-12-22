@@ -12,6 +12,7 @@ from shared.auth.adapter.outbound.google_auth_adapter import (
     NotLoggedInError,
 )
 from shared.auth.adapter.outbound.auth_adapter import is_admin_email
+from shared.auth.use_cases.interactors.auth_interactor import AdminAccessError, AdminSession, AuthInteractor
 
 # Supabase를 통한 구글 로그인(관리자 메일만 받는다)과 로그인 확인·로그아웃. 요청을 받아 서비스를 호출하고 응답(이동·쿠키)을 돌려준다.
 router = APIRouter(prefix="/auth")
@@ -41,7 +42,7 @@ async def finish_google_login(
             user, _, _ = await service.get_current_session(session.access_token, None)
         except NotLoggedInError as not_logged_in:
             raise GoogleLoginError("failed") from not_logged_in
-        if not is_admin_email(user.email):
+        if not is_admin_email(user.email, user.email_verified):
             await service.logout(session.access_token)
             raise GoogleLoginError("not_admin")
     except GoogleLoginError as login_error:
@@ -69,8 +70,22 @@ async def get_me(request: Request, response: Response):
         return unauthorized
     if renewed is not None:
         service.set_session_cookies(response, renewed)
-    user.is_admin = is_admin_email(user.email)
+    user.is_admin = is_admin_email(user.email, user.email_verified)
     return user
+
+
+# 관리자 API 공통 검사. 라우터에 dependencies=[Depends(require_admin)]로 걸면 그 라우터의 모든 주소에 적용된다.
+# 비로그인 401, 관리자가 아니면 403. 통과하면 request.state.admin에 세션을 담고, 응답은 캐시하지 않게 한다.
+async def require_admin(request: Request, response: Response) -> AdminSession:
+    try:
+        admin = await AuthInteractor().require_admin(request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE))
+    except AdminAccessError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message, headers={"Cache-Control": "no-store"}) from error
+    if admin.renewed is not None:
+        GoogleAuthService().set_session_cookies(response, admin.renewed)
+    response.headers["Cache-Control"] = "no-store"
+    request.state.admin = admin
+    return admin
 
 
 @router.post("/logout")

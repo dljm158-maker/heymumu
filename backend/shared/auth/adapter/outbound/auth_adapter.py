@@ -4,6 +4,7 @@ import os
 import httpx
 
 from shared.auth.adapter.inbound.api.v1.schema.auth_schema import SignupResult
+from shared.auth.domain.entities.auth_entity import AuthEntity
 from shared.auth.adapter.outbound.google_auth_adapter import FRONTEND_URL, REQUEST_TIMEOUT, SupabaseSession
 
 logger = logging.getLogger(__name__)
@@ -18,14 +19,13 @@ class LoginError(Exception):
 
 
 def get_admin_email() -> str:
-    """관리자(홈페이지 주인)의 구글 메일. ADMIN_EMAIL을 쓰고, 없으면 문의 메일 받는 주소를 쓴다."""
-    email = os.getenv("ADMIN_EMAIL", "").strip() or os.getenv("CONTACT_RECIPIENT", "dljm158@gmail.com")
-    return email.strip().lower()
+    """관리자(홈페이지 주인)의 메일. 서버 설정 ADMIN_EMAIL만 쓴다. 없으면 빈 문자열이고, 그때는 아무도 관리자가 아니다."""
+    return os.getenv("ADMIN_EMAIL", "").strip().lower()
 
 
-def is_admin_email(email: str) -> bool:
-    admin_email = get_admin_email()
-    return bool(admin_email) and email.strip().lower() == admin_email
+def is_admin_email(email: str, email_verified: bool) -> bool:
+    """Supabase가 인증한 메일이 ADMIN_EMAIL과 같을 때만 True."""
+    return AuthEntity.is_admin(email, email_verified, get_admin_email())
 
 
 # 이메일/비밀번호 로그인과 회원가입. 관리자 메일로 로그인하면 관리자, 다른 메일은 방문자다. (구글 로그인도 같은 기준)
@@ -41,8 +41,8 @@ class AuthService:
         user = body.get("user")
         if not isinstance(access_token, str) or not isinstance(refresh_token, str) or not isinstance(user, dict):
             raise LoginError(502, "Supabase 인증 서버에서 올바르지 않은 응답을 받았습니다.")
-        # 관리자 메일이면 관리자, 아니면 방문자로 로그인한다.
-        is_admin = is_admin_email(str(user.get("email") or email))
+        # Supabase가 돌려준 인증된 메일이 관리자 메일이면 관리자, 아니면 방문자로 로그인한다.
+        is_admin = is_admin_email(str(user.get("email") or ""), bool(user.get("email_confirmed_at")))
         return SupabaseSession(access_token=access_token, refresh_token=refresh_token), is_admin
 
     async def signup(self, email: str, password: str) -> SignupResult:
