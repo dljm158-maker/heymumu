@@ -388,6 +388,9 @@ def apply_plan(root: Path, plan_path: Path) -> int:
             kept.append(f"{directory.relative_to(root).as_posix()} (남은 파일: {', '.join(sorted(leftovers))})")
             continue
         init = directory / "__init__.py"
+        if init.exists() and init.read_text(encoding="utf-8").strip():
+            kept.append(f"{directory.relative_to(root).as_posix()} (__init__.py에 코드가 있어 지우지 않음)")
+            continue
         if init.exists():
             if git(root, "ls-files", init.relative_to(root).as_posix()).strip():
                 git(root, "rm", "-q", init.relative_to(root).as_posix())

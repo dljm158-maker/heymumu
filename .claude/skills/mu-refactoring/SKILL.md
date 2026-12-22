@@ -42,7 +42,7 @@ disable-model-invocation: true
 - 스크립트는 `imaplib`, `smtplib`, `requests`, `httpx`, `resend`, `googlemaps`, `supabase`, `sqlalchemy` 등을 import하는 service를 찾아 `adapter/outbound/x_adapter.py`로 계획한다. 목록은 `refactor.py`의 `EXTERNAL_MODULES`다.
 - 계획표를 보여줄 때 service 파일을 직접 읽고 확인한다. 목록에 없는 방식으로 바깥에 연결하면 `plan.json`에서 행선지를 고친다.
 - 외부 연결 코드와 업무 순서 코드가 한 파일에 섞여 있으면 쪼개지 않는다. 파일째 옮기고, 어떻게 나누면 좋을지 의견만 보고한다.
-- 옮긴 뒤 `.env` 같은 경로(`parents[n]`)는 최종 위치 기준으로 다시 계산하고, 실제로 `backend/.env`를 가리키는지 확인한다. `.env` 내용은 출력하지 않는다.
+- 옮긴 뒤 `.env` 같은 경로(`parents[n]`)는 최종 위치 기준으로 다시 계산하고, 옮기기 전과 같은 `.env`를 가리키는지 확인한다. backend 앱은 `backend/.env`, 단독 실행 앱은 자기 폴더의 `.env`(예: `persona/.env`)다. `.env` 내용은 출력하지 않는다.
 
 ### 단독으로 실행하는 앱
 
@@ -54,7 +54,8 @@ disable-model-invocation: true
 ### 그대로 두는 폴더
 
 - `strategy/`, `builder/`, `handler/`는 옮기지 않는다. 단, 그 안의 import가 옮긴 파일을 가리키면 새 경로로 고친다(스크립트가 자동으로 함).
-- `data/`, 이미 있는 클린 구조 파일, 대상 바로 아래가 아닌 하위 MVC 폴더(예: `admin/mail/service`)도 옮기지 않는다.
+- `data/`, 이미 있는 클린 구조 파일, 대상 바로 아래가 아닌 하위 MVC 폴더(예: `<기능>/service/service/`처럼 겹친 폴더)도 옮기지 않는다. 겹친 폴더는 보고하고, 정리할지 사용자에게 묻는다.
+- `infra/`처럼 MVC가 아닌 폴더에 코드가 있으면 계획에 넣지 않고, 어느 계층으로 보낼지 의견을 붙여 사용자에게 묻는다. 사용자가 정하면 `plan.json`에 항목을 추가한다.
 
 ### 이름 충돌
 
@@ -68,7 +69,7 @@ disable-model-invocation: true
 
 ### [실행 전]
 
-1. `$ARGUMENTS`가 비어 있으면 묻는다. **한 번에 기능 폴더 하나만** 처리한다. 첫 대상은 `backend/spokes/workspace/seoul`이다.
+1. `$ARGUMENTS`가 비어 있으면 묻는다. **한 번에 기능 폴더 하나만** 처리한다.
 2. git에 커밋되지 않은 변경이 있으면 멈추고 알린다. (`plan`·`apply`가 스스로 검사해서 `ERROR`로 멈춘다)
 3. 옮기기 전 상태를 기록한다.
 
@@ -101,7 +102,7 @@ disable-model-invocation: true
    - backend 안 모든 `.py`에서 옮긴 모듈의 import와 문자열로 적힌 모듈 경로(`backend.` 접두사 포함)를 새 경로로 바꾼다.
    - 영향받는 상대 import(`from ..service.x import`)는 절대 경로 import로 바꾼다.
    - 새 폴더에 `__init__.py`가 없으면 만든다.
-   - MVC 폴더에 `__init__.py`와 `__pycache__` 말고 남은 파일이 없을 때만 그 폴더를 지운다.
+   - MVC 폴더에 `__init__.py`와 `__pycache__` 말고 남은 파일이 없을 때만 그 폴더를 지운다. `__init__.py`에 코드가 있으면 지우지 않고 `KEPT`로 보고한다. 그 내용을 사용자에게 보여준다.
 8. 출력의 `CHECK __file__` 줄을 하나씩 열어 고친다.
    - `Path(__file__).parent...`나 `parents[n]`으로 CSV·`.env` 등을 찾는 코드는 폴더 깊이가 바뀐 만큼 단계를 맞춘다.
    - 고친 뒤 그 경로에 파일이 실제로 있는지 확인한다.
@@ -117,7 +118,7 @@ disable-model-invocation: true
     ```
 
     - 새로 생긴 import 실패(`NEW FAIL`)가 없어야 하고, API 경로 목록이 같아야 한다(`routes: identical`).
-11. 서버가 실제로 켜지는지 확인한다. `backend`에서 `python -m uvicorn main:app --port 8765`을 백그라운드로 켜고, `http://127.0.0.1:8765/openapi.json`이 응답하는지 본 뒤 그 프로세스를 끈다.
+11. 서버가 실제로 켜지는지 확인한다. backend 의존성(`resend` 등)이 설치된 conda 환경 `venv`의 파이썬(`C:\Users\hi\anaconda3\envs\venv\python.exe`)으로 `backend`에서 `-m uvicorn main:app --port 8765`을 백그라운드로 켜고, `http://127.0.0.1:8765/openapi.json`이 응답하는지 본 뒤 그 프로세스를 끈다.
     - 옮기기 전부터 `main.py`가 안 켜지던 상태라면 그 사실을 그대로 보고한다.
 12. 확인하면서 생긴 `__pycache__`를 지운다.
 
@@ -127,7 +128,7 @@ disable-model-invocation: true
 - 이미 있는 클린 구조 파일은 `/mu-clean` 기본 뼈대일 때만 교체하고, 그 밖에는 수정하지 않는다.
 - `strategy`, `builder`, `handler` 폴더는 옮기지 않는다.
 - 사용자 확인 없이 `apply`하지 않는다. 한 번에 기능 폴더 하나만 처리한다.
-- 커밋과 푸시는 하지 않는다.
+- 커밋은 사용자가 요청할 때만 한다. 요청받으면 검사를 통과한 뒤 앱 하나씩 따로 커밋하고, `.env`가 들어가지 않았는지 확인한다. 푸시는 하지 않는다.
 
 ## 보고
 
