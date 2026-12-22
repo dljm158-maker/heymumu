@@ -21,7 +21,7 @@ from shared.auth.adapter.inbound.api.v1.router.google_auth_router import router 
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.crime_router import router as crime_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
-from backend.spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+from spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 
 load_dotenv(Path(__file__).with_name(".env"))
 
