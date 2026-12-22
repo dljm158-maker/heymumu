@@ -62,3 +62,7 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - [ ] `frontend/next.config.ts`에 Vite 시절의 `VITE_API_BASE_URL` 대체값이 남아 있음
 - [ ] 로그인하지 않은 상태에서 모든 페이지가 `GET /api/auth/me`를 두 번 부르고 401을 받아 브라우저 콘솔에 "Failed to load resource"가 2줄씩 남음. 동작 문제는 없지만, 비로그인 상태를 401이 아닌 응답으로 돌려줄지 정한다
 - [ ] `/cctv/analysis`를 `?view=` 없이 바로 열면 "찾는 그래프가 없습니다" 안내만 나옴(설계대로). 기본 그래프를 보여 줄지 정한다
+
+## 8. 배포 (Vercel)
+
+- [ ] 사주 완성 후 heymumu-saju의 Root Directory를 backend/spokes/guest/persona로 변경 (지금은 옛 `saju` 폴더를 가리켜서 `1f8b618` 이후 사주 배포가 실패함. 개발 중이라 그때까지 설정·배포는 건드리지 않음)
