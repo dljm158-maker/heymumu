@@ -4,8 +4,8 @@ from fastapi.responses import JSONResponse
 from spokes.admin.mail.adapter.inbound.api.v1.schema.mailbox_schema import MailboxResult, MailFolder
 from spokes.admin.mail.adapter.inbound.api.v1.schema.send_email_schema import SendEmailRequest, SendEmailResult
 from spokes.admin.mail.use_cases.interactors.admin_mail_interactor import AdminMailError, AdminMailService
-from shared.auth.service.auth_service import get_admin_email
-from shared.auth.service.google_auth_service import ACCESS_COOKIE, REFRESH_COOKIE, GoogleAuthService
+from shared.auth.adapter.outbound.auth_adapter import get_admin_email
+from shared.auth.adapter.outbound.google_auth_adapter import ACCESS_COOKIE, REFRESH_COOKIE, GoogleAuthService
 
 # 관리자 전용 API. 요청마다 관리자인지 확인한 뒤 서비스를 호출한다.
 router = APIRouter()

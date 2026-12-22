@@ -16,8 +16,8 @@ from pydantic import BaseModel, Field
 from spokes.Launcher.feature.controller.feature_controller import router as feature_router
 from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, MailSendError, MailService
 from spokes.admin.mail.adapter.inbound.api.v1.router.admin_router import router as admin_router
-from facade.auth.controller.auth_controller import router as auth_router
-from facade.auth.controller.google_auth_controller import router as google_auth_router
+from shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router
+from shared.auth.adapter.inbound.api.v1.router.google_auth_router import router as google_auth_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.crime_router import router as crime_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
@@ -91,10 +91,10 @@ app.include_router(seoul_router)
 # 서울 범죄 상관관계·유형별 히트맵 API (backend/spokes/seoul/controller)
 app.include_router(crime_router)
 
-# 관리자 구글 로그인 API - Supabase 경유 (backend/facade/auth/controller)
+# 관리자 구글 로그인 API - Supabase 경유 (backend/shared/auth/adapter/inbound/api/v1/router)
 app.include_router(google_auth_router)
 
-# 방문자 이메일/비밀번호 로그인·회원가입 API (backend/facade/auth/controller)
+# 방문자 이메일/비밀번호 로그인·회원가입 API (backend/shared/auth/adapter/inbound/api/v1/router)
 app.include_router(auth_router)
 
 # 관리자 메일 보내기·메일함 API (backend/spokes/admin/controller)

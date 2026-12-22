@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from shared.auth.model.auth_model import GoogleUser
-from shared.auth.service.google_auth_service import (
+from shared.auth.adapter.inbound.api.v1.schema.auth_schema import GoogleUser
+from shared.auth.adapter.outbound.google_auth_adapter import (
     ACCESS_COOKIE,
     REFRESH_COOKIE,
     VERIFIER_COOKIE,
@@ -11,7 +11,7 @@ from shared.auth.service.google_auth_service import (
     GoogleLoginError,
     NotLoggedInError,
 )
-from shared.auth.service.auth_service import is_admin_email
+from shared.auth.adapter.outbound.auth_adapter import is_admin_email
 
 # Supabase를 통한 관리자 구글 로그인과, 로그인 확인·로그아웃(방문자 공통). 요청을 받아 서비스를 호출하고 응답(이동·쿠키)을 돌려준다.
 router = APIRouter(prefix="/auth")

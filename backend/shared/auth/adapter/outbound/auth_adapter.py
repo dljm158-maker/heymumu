@@ -3,8 +3,8 @@ import os
 
 import httpx
 
-from shared.auth.model.auth_model import SignupResult
-from shared.auth.service.google_auth_service import FRONTEND_URL, REQUEST_TIMEOUT, GoogleAuthService, SupabaseSession
+from shared.auth.adapter.inbound.api.v1.schema.auth_schema import SignupResult
+from shared.auth.adapter.outbound.google_auth_adapter import FRONTEND_URL, REQUEST_TIMEOUT, GoogleAuthService, SupabaseSession
 
 logger = logging.getLogger(__name__)
 

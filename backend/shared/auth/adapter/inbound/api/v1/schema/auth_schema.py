@@ -1,4 +1,35 @@
-class AuthSchema:
+from pydantic import BaseModel, Field
+
+
+class AuthModel:
 
     def __init__(self):
         pass
+
+
+# POST /auth/login 요청 (방문자 로그인)
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class LoginResult(BaseModel):
+    authenticated: bool
+
+
+# POST /auth/signup 요청 (방문자 회원가입)
+class SignupRequest(BaseModel):
+    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=8, max_length=72)
+
+
+class SignupResult(BaseModel):
+    confirmation_required: bool  # True면 메일의 확인 링크를 눌러야 로그인할 수 있다
+
+
+# GET /auth/me 응답: 로그인한 사람(구글 관리자 또는 방문자)의 공개 정보만 돌려준다. (토큰은 넣지 않는다)
+class GoogleUser(BaseModel):
+    name: str
+    email: str
+    picture: str | None = None
+    is_admin: bool = False

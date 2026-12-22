@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import Response
 
-from shared.auth.model.auth_model import GoogleUser
+from shared.auth.adapter.inbound.api.v1.schema.auth_schema import GoogleUser
 
 logger = logging.getLogger(__name__)
 

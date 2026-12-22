@@ -6,13 +6,13 @@ from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 
-from shared.auth.service.google_auth_service import (
+from shared.auth.adapter.outbound.google_auth_adapter import (
     GoogleAuthConfigError,
     GoogleAuthService,
     NotLoggedInError,
     SupabaseSession,
 )
-from shared.auth.service.auth_service import is_admin_email
+from shared.auth.adapter.outbound.auth_adapter import is_admin_email
 from spokes.admin.mail.adapter.inbound.api.v1.schema.mailbox_schema import MailboxResult, MailFolder
 from spokes.admin.mail.adapter.inbound.api.v1.schema.send_email_schema import SendEmailRequest, SendEmailResult
 from spokes.admin.mail.adapter.outbound.gmail_adapter import GmailService, MailboxConfigError, MailboxLoginError, MailboxReadError
