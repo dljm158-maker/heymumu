@@ -94,7 +94,9 @@ Desktop.ini
 $RECYCLE.BIN/
 
 # 08. 개인 IDE 설정
-.vscode/
+.vscode/*
+!.vscode/fill-py-skeleton.ps1
+!.vscode/tasks.json
 .idea/
 .history/
 *.code-workspace
@@ -145,4 +147,3 @@ user-data-dir/
 vault/
 
 backend/spokes/Launcher/feature/data/
-.vscode/
