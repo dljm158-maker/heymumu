@@ -14,8 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from spokes.Launcher.feature.controller.feature_controller import router as feature_router
-from spokes.Launcher.mail.service.mail_service import MailConfigError, MailSendError, MailService
-from spokes.admin.controller.admin_controller import router as admin_router
+from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, MailSendError, MailService
+from spokes.admin.mail.adapter.inbound.api.v1.router.admin_router import router as admin_router
 from facade.auth.controller.auth_controller import router as auth_router
 from facade.auth.controller.google_auth_controller import router as google_auth_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
@@ -25,7 +25,7 @@ from backend.spokes.titanic.adapter.inbound.api.v1.router.titanic_router import 
 
 load_dotenv(Path(__file__).with_name(".env"))
 
-# 문의 메일 받는 주소 (backend/.env). 발송은 Resend(spokes/Launcher/mail/service/mail_service.py)로 한다.
+# 문의 메일 받는 주소 (backend/.env). 발송은 Resend(spokes/admin/mail/adapter/outbound/mail_adapter.py)로 한다.
 CONTACT_RECIPIENT = os.getenv("CONTACT_RECIPIENT", "dljm158@gmail.com")
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")

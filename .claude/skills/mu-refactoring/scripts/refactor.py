@@ -35,6 +35,14 @@ MODEL_DESTINATIONS: dict[str, tuple[str, str]] = {
     "entity": ("domain/entities", "_entity"),
 }
 KEPT_DIRS = {"strategy", "builder", "handler"}
+# A service that imports one of these talks to an outside system (external API, mail, DB) directly,
+# so it goes to adapter/outbound as x_adapter.py instead of use_cases/interactors.
+EXTERNAL_MODULES = {
+    "imaplib", "smtplib", "poplib", "ftplib", "socket", "http", "urllib",
+    "requests", "httpx", "aiohttp", "resend", "googlemaps", "supabase", "sqlalchemy",
+    "psycopg", "psycopg2", "pymysql", "sqlite3", "redis", "pymongo", "boto3", "openai", "anthropic",
+}
+OUTBOUND_DIR = "adapter/outbound"
 SKIPPED_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules"}
 ROUTER_SKELETON = (
     "from fastapi import APIRouter\n\n"
@@ -159,6 +167,21 @@ def classify_model(path: Path) -> tuple[str, str]:
     return "ask", f"애매함: {hint} ({names})"
 
 
+def external_imports(path: Path) -> list[str]:
+    """Top-level names of outside-system libraries the file imports (see EXTERNAL_MODULES)."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (SyntaxError, UnicodeDecodeError):
+        return []
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            found.add(node.module.split(".")[0])
+    return sorted(found & EXTERNAL_MODULES)
+
+
 def build_plan(root: Path, target: Path) -> dict[str, object]:
     entries: list[dict[str, str]] = []
     claimed: set[Path] = set()
@@ -186,6 +209,11 @@ def build_plan(root: Path, target: Path) -> dict[str, object]:
     for folder, (dest_dir, old_suffix, new_suffix) in MVC_DIRS.items():
         for src in sorted((target / folder).glob("*.py")) if (target / folder).is_dir() else []:
             if src.name == "__init__.py":
+                continue
+            outside = external_imports(src) if folder == "service" else []
+            if outside:
+                add(src, OUTBOUND_DIR, renamed(src.stem, old_suffix, "_adapter"),
+                    f"외부 연결({', '.join(outside)}) → {OUTBOUND_DIR}")
                 continue
             add(src, dest_dir, renamed(src.stem, old_suffix, new_suffix), f"{folder} → {dest_dir}")
 

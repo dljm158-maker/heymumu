@@ -8,7 +8,7 @@ from email.policy import default as default_policy
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 
-from spokes.admin.model.mailbox_model import MailboxResult, MailFolder, MailItem
+from spokes.admin.mail.adapter.inbound.api.v1.schema.mailbox_schema import MailboxResult, MailFolder, MailItem
 
 # Gmail 메일함을 읽기 전용(IMAP)으로 연다. 삭제·이동·'읽음' 표시는 하지 않는다.
 # 비밀번호(GMAIL_APP_PASSWORD)는 backend/.env에서 읽고, 화면·오류·로그 어디에도 남기지 않는다.

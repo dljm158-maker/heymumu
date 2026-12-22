@@ -10,11 +10,11 @@ from dotenv import load_dotenv
 # 키(RESEND_API_KEY)는 backend/.env에서 읽고, 화면·오류·로그 어디에도 키 값을 남기지 않는다.
 #
 # 터미널 테스트 (backend 폴더, venv 활성화 상태):
-#   python -m spokes.Launcher.mail.service.mail_service 받는주소@example.com          → 설정만 확인 (발송 안 함)
-#   python -m spokes.Launcher.mail.service.mail_service 받는주소@example.com --send   → 테스트 메일 1통 발송
+#   python -m spokes.admin.mail.adapter.outbound.mail_adapter 받는주소@example.com          → 설정만 확인 (발송 안 함)
+#   python -m spokes.admin.mail.adapter.outbound.mail_adapter 받는주소@example.com --send   → 테스트 메일 1통 발송
 
 SENDER = "Hey MUMU <hello@meetmooai.com>"
-ENV_PATH = Path(__file__).resolve().parents[4] / ".env"  # backend/.env
+ENV_PATH = Path(__file__).resolve().parents[5] / ".env"  # backend/.env
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +98,7 @@ def run_terminal_test(arguments: list[str]) -> int:
     addresses = [argument for argument in arguments if not argument.startswith("--")]
     should_send = "--send" in arguments
     if len(addresses) != 1:
-        print("사용법: python -m spokes.Launcher.mail.service.mail_service 받는주소@example.com [--send]")
+        print("사용법: python -m spokes.admin.mail.adapter.outbound.mail_adapter 받는주소@example.com [--send]")
         return 2
 
     service = MailService()

@@ -13,10 +13,10 @@ from shared.auth.service.google_auth_service import (
     SupabaseSession,
 )
 from shared.auth.service.auth_service import is_admin_email
-from spokes.admin.model.mailbox_model import MailboxResult, MailFolder
-from spokes.admin.model.send_email_model import SendEmailRequest, SendEmailResult
-from spokes.admin.service.gmail_service import GmailService, MailboxConfigError, MailboxLoginError, MailboxReadError
-from spokes.Launcher.mail.service.mail_service import MailConfigError, MailSendError, MailService
+from spokes.admin.mail.adapter.inbound.api.v1.schema.mailbox_schema import MailboxResult, MailFolder
+from spokes.admin.mail.adapter.inbound.api.v1.schema.send_email_schema import SendEmailRequest, SendEmailResult
+from spokes.admin.mail.adapter.outbound.gmail_adapter import GmailService, MailboxConfigError, MailboxLoginError, MailboxReadError
+from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, MailSendError, MailService
 
 # 관리자 메일 화면(/admin/mail-manager)에서 메일을 보내고 읽는다.
 # - 관리자 확인: 로그인 쿠키의 메일이 관리자 메일과 같아야 한다. (화면 잠금만으로는 막을 수 없다)

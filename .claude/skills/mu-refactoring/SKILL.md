@@ -20,6 +20,7 @@ disable-model-invocation: true
 |---|---|---|
 | `controller/` | `adapter/inbound/api/v1/router/` | `x_controller.py` → `x_router.py` |
 | `service/` | `use_cases/interactors/` | `x_service.py` → `x_interactor.py` |
+| `service/` 중 외부 API나 DB에 직접 연결하는 것 | `adapter/outbound/` | `x_service.py` → `x_adapter.py` |
 | `repository/` | `adapter/outbound/repositories/` | 그대로 |
 | `model/` | 아래 분류대로 | `x_model.py` → `x_<역할>.py`, `_model`로 안 끝나면 그대로 |
 
@@ -34,6 +35,14 @@ disable-model-invocation: true
 
 - 스크립트는 schema·orm·dto만 자동으로 분류한다. 메서드가 있는 클래스, 여러 종류가 섞인 파일은 `ask`로 남긴다.
 - **애매하면 옮기지 않고 사용자에게 묻는다.** entity로 보낼지도 사용자가 정한다.
+
+### 외부 연결 service
+
+- **외부 API나 DB에 직접 연결하는 service는 `adapter/outbound/`로 보낸다.** 업무 순서를 진행하는 service만 `use_cases/interactors/`로 간다.
+- 스크립트는 `imaplib`, `smtplib`, `requests`, `httpx`, `resend`, `googlemaps`, `supabase`, `sqlalchemy` 등을 import하는 service를 찾아 `adapter/outbound/x_adapter.py`로 계획한다. 목록은 `refactor.py`의 `EXTERNAL_MODULES`다.
+- 계획표를 보여줄 때 service 파일을 직접 읽고 확인한다. 목록에 없는 방식으로 바깥에 연결하면 `plan.json`에서 행선지를 고친다.
+- 외부 연결 코드와 업무 순서 코드가 한 파일에 섞여 있으면 쪼개지 않는다. 파일째 옮기고, 어떻게 나누면 좋을지 의견만 보고한다.
+- 옮긴 뒤 `.env` 같은 경로(`parents[n]`)는 최종 위치 기준으로 다시 계산하고, 실제로 `backend/.env`를 가리키는지 확인한다. `.env` 내용은 출력하지 않는다.
 
 ### 그대로 두는 폴더
 
