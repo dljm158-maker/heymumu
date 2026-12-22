@@ -32,7 +32,7 @@ class GoogleAuthConfigError(Exception):
 
 
 class GoogleLoginError(Exception):
-    """구글 로그인을 끝내지 못했다. reason은 화면 안내용 짧은 코드(cancelled, failed)다."""
+    """구글 로그인을 끝내지 못했다. reason은 화면 안내용 짧은 코드(cancelled, failed, not_admin)다."""
 
     def __init__(self, reason: str):
         super().__init__(reason)
@@ -50,7 +50,7 @@ class SupabaseSession:
 
 
 # Supabase를 통해 구글 로그인을 처리한다. 토큰은 HttpOnly 쿠키에만 두고 응답·로그에 내보내지 않는다.
-# 관리자 메일이면 관리자, 다른 메일은 방문자다. 관리자 메일인지는 google_auth_router.py가 확인한다.
+# 구글 로그인은 관리자 메일만 받는다. 관리자 메일인지는 google_auth_router.py가 확인한다.
 # 쿠키와 로그인 확인·로그아웃은 방문자 로그인(auth_service.py)도 함께 쓴다.
 class GoogleAuthService:
 
