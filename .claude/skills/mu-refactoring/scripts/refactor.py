@@ -358,9 +358,15 @@ def apply_plan(root: Path, plan_path: Path) -> int:
     for entry in moves:
         dest = root / entry["dest"]
         dest.parent.mkdir(parents=True, exist_ok=True)
-        init = dest.parent / "__init__.py"
-        if not init.exists():
-            init.write_text("", encoding="utf-8")
+        # every folder from the feature folder down to the new file is a package (adapter/, adapter/inbound/, ...)
+        folder = dest.parent
+        while folder.is_relative_to(target):
+            init = folder / "__init__.py"
+            if not init.exists():
+                init.write_text("", encoding="utf-8")
+            if folder == target:
+                break
+            folder = folder.parent
         if entry["action"] == "replace":
             tracked = git(root, "ls-files", entry["dest"]).strip()
             if tracked:
