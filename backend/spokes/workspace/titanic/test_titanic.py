@@ -109,7 +109,7 @@ def test_rejects_missing_field():
 # ── 학습 흐름: 전처리 → 점수화(learning) → 후처리(postprocessing). submit은 다루지 않는다. ──
 
 STRATEGY_NAMES = ["DecisionTree", "RandomForest", "LogisticRegression",
-                  "NaiveBayes", "KNN", "SVM", "Xgboost"]
+                  "NaiveBayes", "KNN", "SVM"]
 
 
 @pytest.fixture

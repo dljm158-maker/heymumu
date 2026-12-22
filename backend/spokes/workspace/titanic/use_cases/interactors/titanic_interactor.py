@@ -14,7 +14,6 @@ from spokes.workspace.titanic.domain.strategies.logistic_regression_strategy imp
 from spokes.workspace.titanic.domain.strategies.naive_bayes_strategy import NaiveBayesStrategy
 from spokes.workspace.titanic.domain.strategies.knn_strategy import KnnStrategy
 from spokes.workspace.titanic.domain.strategies.svm_strategy import SvmStrategy
-from spokes.workspace.titanic.domain.strategies.xgboost_strategy import XgboostStrategy
 
 
 class TitanicService:
@@ -41,7 +40,7 @@ class TitanicService:
             NaiveBayesStrategy(),
             KnnStrategy(),
             SvmStrategy(),
-            XgboostStrategy(),
+            # XgboostStrategy는 Vercel 함수 용량(500MB) 때문에 xgboost를 배포에서 빼면서 목록에서 제외했다.
         ]
 
     @staticmethod
