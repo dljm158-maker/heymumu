@@ -15,6 +15,7 @@ export type OfficeSceneOptions = {
   actors: OfficeActor[];
   labels: Map<OfficeActorId, AgentLabels>;
   landmarks: Map<LandmarkId, HTMLElement>;
+  lockedIds: OfficeActorId[]; // 보이기만 하고 눌리지 않는 사람
   reducedMotion: boolean;
   onStatus: (id: OfficeActorId, status: AgentStatus) => void;
   onSelect: (id: OfficeActorId | null) => void; // 빈 곳을 누르면 null
@@ -54,7 +55,7 @@ function overlaps(a: LabelBox, b: LabelBox): boolean {
 
 // 3D 사무실을 만들고 매 프레임 움직인다. WebGL을 쓸 수 없으면 오류를 던진다.
 export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
-  const { container, canvas, labels, landmarks, reducedMotion, onStatus, onSelect, onTable } = options;
+  const { container, canvas, labels, landmarks, lockedIds, reducedMotion, onStatus, onSelect, onTable } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -252,14 +253,16 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
     if (reducedMotion) draw(0);
   }
 
+  const isLocked = (target: OfficeActorId | "table" | null) => lockedIds.some((id) => id === target);
   const handleMove = (event: PointerEvent) => {
     const target = targetAt(event);
-    canvas.style.cursor = target ? "pointer" : "default";
+    canvas.style.cursor = isLocked(target) ? "not-allowed" : target ? "pointer" : "default";
     setHovered(target === "table" ? null : target);
   };
   const handleLeave = () => setHovered(null);
   const handleClick = (event: MouseEvent) => {
     const target = targetAt(event);
+    if (isLocked(target)) return;
     if (target === "table") onTable();
     else onSelect(target);
   };

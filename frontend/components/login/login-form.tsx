@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { apiUrl, hasErrorDetail } from "@/lib/api";
 import { GOOGLE_ERROR_MESSAGES, GOOGLE_LOGIN_URL } from "@/lib/google-auth-api";
 import { requestEmailLink } from "@/lib/member-api";
+import { ROLE_OFFICE_HREF } from "@/lib/office-roles";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -146,7 +147,7 @@ export function LoginForm({
         return;
       }
 
-      router.push(responseBody.is_admin ? "/admin" : "/office");
+      router.push(responseBody.is_admin ? "/admin" : ROLE_OFFICE_HREF);
     } catch (error) {
       setErrorMessage(
         error instanceof TypeError
@@ -274,7 +275,7 @@ export function LoginForm({
               <span>또는</span>
             </div>
 
-            {/* 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 메일이면 /admin, 명단 회원은 /office, 다른 메일은 로그인하지 않고 /login으로 돌려보낸다. */}
+            {/* 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 메일이면 /admin, 명단 회원은 역할을 고르는 오피스, 다른 메일은 로그인하지 않고 /login으로 돌려보낸다. */}
             <Button
               className={`h-10 w-full gap-[9px] rounded-[7px] font-[550] ${outlineButtonClass}`}
               nativeButton={false}

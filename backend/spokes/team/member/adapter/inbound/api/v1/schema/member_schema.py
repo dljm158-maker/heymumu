@@ -14,7 +14,7 @@ class MemberProfile(BaseModel):
     role: str
     is_admin: bool
     password_set: bool
-    can_enter_office: bool  # 사무실, 주소록, 메일 관리 화면
+    can_enter_office: bool  # 역할을 고르는 오피스, 사무실, 주소록
     can_enter_lounge: bool  # 공용 라운지
 
 

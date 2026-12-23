@@ -74,7 +74,8 @@ class AuthInteractor:
         """관리자 또는 명단 회원만 통과. 비로그인 401, 명단 밖 403, 비밀번호 설정 전 403(allow_password_unset이 아니면)."""
         user, access_token, renewed = await self._current_user(access_cookie, refresh_cookie)
         if is_admin_email(user.email, user.email_verified):
-            return MemberSession(True, user.name, "", "", True, user.user_id, access_token, renewed)
+            name = await self._admin_member_name() or user.name
+            return MemberSession(True, name, "", "", True, user.user_id, access_token, renewed)
         member = await self._find_member(user.email) if user.email_verified else None
         if member is None:
             raise AuthAccessError(403, "명단에 등록된 사람만 들어올 수 있습니다.")
@@ -151,6 +152,16 @@ class AuthInteractor:
         await self._auth.logout_everywhere(member.access_token)
 
     # --- 내부 ---
+    async def _admin_member_name(self) -> str:
+        """관리자의 명단 이름. ADMIN_MEMBER_EMAIL로 이름만 찾고 권한 판단에는 쓰지 않는다. 못 찾으면 빈 문자열."""
+        try:
+            member = await self._roster.find_member(os.getenv("ADMIN_MEMBER_EMAIL", ""))
+        except RosterUnavailableError:
+            # 이름을 못 읽었다고 관리자를 막지는 않는다.
+            logger.warning("admin member name was not loaded")
+            return ""
+        return member.name.strip() if member else ""
+
     async def _current_user(self, access_cookie: str | None, refresh_cookie: str | None):
         try:
             return await GoogleAuthService().get_current_session(access_cookie, refresh_cookie)

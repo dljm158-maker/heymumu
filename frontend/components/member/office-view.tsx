@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { getOfficeMemberName } from "@/lib/office-member-name";
+import { useOfficeMemberName } from "@/lib/office-member-name";
 import { findOfficeRole, ROLE_OFFICE_HREF } from "@/lib/office-roles";
 import { useOfficeRoleStore } from "@/lib/stores/office-role-store";
 import { OfficeFloor } from "@/components/office/office-floor";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 // "홈" 버튼은 상단 헤더에 있다.
 export function OfficeView() {
   const myRole = findOfficeRole(useOfficeRoleStore((state) => state.roleId));
+  const memberName = useOfficeMemberName();
   // 앞 화면에서 내려온 만큼 내려간 채로 열리지 않게 맨 위부터 보여 준다.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -26,7 +27,7 @@ export function OfficeView() {
           역할 바꾸기
         </Button>
       </header>
-      <OfficeFloor memberName={getOfficeMemberName()} myRoleId={myRole.id} />
+      <OfficeFloor memberName={memberName} myRoleId={myRole.id} />
     </main>
   );
 }

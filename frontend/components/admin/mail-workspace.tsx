@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, BookUser, FileText, Inbox, Lock, Paperclip, PenSquare, RefreshCw, Reply, Send, X } from "lucide-react";
+import { ArrowLeft, BookUser, FileText, Inbox, Paperclip, PenSquare, RefreshCw, Reply, Send, X } from "lucide-react";
 import { getMailbox } from "@/lib/admin-mail-api";
 import type { MailboxResult, MailFolder, MailItem } from "@/lib/admin-mail-api";
 import { apiUrl, hasErrorDetail } from "@/lib/api";
@@ -24,8 +24,6 @@ const MAX_FILES = 3;
 const MAX_TOTAL_BYTES = 3 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".txt", ".doc", ".docx", ".hwp"];
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-// 관리자가 아니면 메일 목록과 내용 자리에 이 문구만 보여 준다. (메일 API는 부르지 않는다)
-const MEMBER_LOCKED_TEXT = "메일함 내용은 관리자만 볼 수 있습니다.";
 
 // 폴더 하나를 불러온 결과. 아직 없으면 불러오는 중이다.
 type FolderState = { status: "ready"; mailbox: MailboxResult } | { status: "error"; message: string };
@@ -73,22 +71,21 @@ function formatBytes(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`;
 }
 
-// /admin/mail-manager(관리자)와 /mail(팀원): 메일 관리자의 메일함과 메일 쓰기 화면.
-// 관리자: 메일함은 백엔드 GET /mails(관리자 확인 후 Gmail 읽기 전용), 보내기는 POST /send-email(관리자 확인 후 Resend 발송).
-// 팀원(isAdmin=false): 메일 API를 부르지 않고 목록·내용 자리에 안내 문구만 보여 준다. 메일 쓰기는 잠그고 개수도 보여 주지 않는다.
+// /admin/mail-manager와 /mail: 메일 관리자의 메일함과 메일 쓰기 화면. 둘 다 관리자 전용이다. (AdminGuard 안에서 쓴다)
+// 메일함은 백엔드 GET /mails(관리자 확인 후 Gmail 읽기 전용), 보내기는 POST /send-email(관리자 확인 후 Resend 발송).
 // 주소의 ?to=로 받는 사람을 채운 메일 쓰기 화면을 연다. (주소록에서 이메일을 누를 때, 자동으로 보내지는 않는다)
-export function MailWorkspace({ isAdmin = true }: { isAdmin?: boolean }) {
+export function MailWorkspace() {
   return (
     <Suspense>
-      <MailWorkspaceContent isAdmin={isAdmin} />
+      <MailWorkspaceContent />
     </Suspense>
   );
 }
 
-function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
+function MailWorkspaceContent() {
   const agent = findAgent("mail-manager");
   const searchParams = useSearchParams();
-  const initialTo = isAdmin ? (searchParams.get("to") ?? "") : "";
+  const initialTo = searchParams.get("to") ?? "";
   const [folder, setFolder] = useState<MailFolder>("inbox");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [folders, setFolders] = useState<Partial<Record<MailFolder, FolderState>>>({});
@@ -102,9 +99,9 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
   const selected = mails.find((mail) => mail.id === selectedId) ?? mails[0] ?? null;
   const totalBytes = draft.files.reduce((sum, file) => sum + file.size, 0);
 
-  // 아직 불러오지 않은 폴더만 읽는다. 새로고침은 결과를 지워 다시 읽게 한다. 관리자가 아니면 아예 부르지 않는다.
+  // 아직 불러오지 않은 폴더만 읽는다. 새로고침은 결과를 지워 다시 읽게 한다.
   useEffect(() => {
-    if (!isAdmin || current) return;
+    if (current) return;
     let ignore = false;
     getMailbox(folder)
       .then((mailbox): FolderState => ({ status: "ready", mailbox }))
@@ -118,7 +115,7 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
     return () => {
       ignore = true;
     };
-  }, [isAdmin, folder, current]);
+  }, [folder, current]);
 
   function openFolder(next: MailFolder) {
     setFolder(next);
@@ -127,7 +124,6 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
   }
 
   function startCompose(initial: Draft = EMPTY_DRAFT) {
-    if (!isAdmin) return;
     setDraft(initial);
     setNotice(null);
     setComposing(true);
@@ -160,7 +156,7 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
 
   async function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending || !isAdmin) return;
+    if (sending) return;
     if (!EMAIL_PATTERN.test(draft.to.trim())) {
       setNotice({ kind: "error", text: "받는 사람 메일 주소를 올바르게 입력해 주세요." });
       return;
@@ -223,10 +219,10 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
     <main className="mx-auto min-h-screen w-full max-w-[1344px] px-8 pt-7 pb-10 text-[#333] dark:text-foreground max-[900px]:px-4">
       <Link
         className="inline-flex items-center gap-1.5 text-[15px] font-[650] text-[#586273] hover:text-inherit hover:underline dark:text-[#a3a7ba]"
-        href={isAdmin ? "/admin" : "/office"}
+        href="/admin"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        {isAdmin ? "AI 오피스로 돌아가기" : "사무실로 돌아가기"}
+        AI 오피스로 돌아가기
       </Link>
 
       <header className="mt-5 flex flex-wrap items-center gap-4">
@@ -243,7 +239,7 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </header>
 
-      {isAdmin && folder === "sent" && (
+      {folder === "sent" && (
         <p className="mt-4 bg-[#fff8e1] px-4 py-2.5 text-[14px] text-[#6b5400] dark:bg-[#2a2614] dark:text-[#ffd166]">
           Gmail에서 보낸 메일입니다. 이 화면의 <b>보내기</b>로 보낸 메일은 Gmail을 거치지 않아 여기에 나오지 않습니다.
         </p>
@@ -252,15 +248,13 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
       <div className="mt-4 grid grid-cols-[200px_minmax(260px,360px)_minmax(0,1fr)] items-stretch gap-4 max-[1100px]:grid-cols-[180px_minmax(0,1fr)] max-[700px]:grid-cols-1">
         {/* 폴더 */}
         <nav aria-label="메일 폴더" className={cn(paneClass, "flex flex-col gap-1 p-3")}>
-          {/* 새 메일과 주소록을 나란히 둔다. 관리자가 아니면 새 메일은 잠근다. */}
+          {/* 새 메일과 주소록을 나란히 둔다. */}
           <div className="mb-2 grid grid-cols-2 gap-1.5">
             <Button
-              aria-label={isAdmin ? "새 메일" : "새 메일 (관리자만 쓸 수 있음)"}
               className="h-11 gap-1 rounded-none bg-[#111] px-1 text-[14px] font-[650] text-white hover:bg-[#333] disabled:opacity-45 dark:bg-[#e6e7ee] dark:text-[#15161f] dark:hover:bg-white"
-              disabled={!isAdmin}
               onClick={() => startCompose()}
             >
-              {isAdmin ? <PenSquare aria-hidden="true" /> : <Lock aria-hidden="true" />}새 메일
+              <PenSquare aria-hidden="true" />새 메일
             </Button>
             <Button
               className="h-11 gap-1 rounded-none border-[#333] px-1 text-[14px] font-[650] dark:border-[#6a6e86]"
@@ -290,7 +284,7 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
                 <Icon aria-hidden="true" className="size-4" />
                 <span className="flex-1">{item.label}</span>
                 <span className="text-[13px] text-[#6b7280] tabular-nums dark:text-[#a3a7ba]">
-                  {isAdmin && state?.status === "ready" ? state.mailbox.total_count.toLocaleString("ko-KR") : ""}
+                  {state?.status === "ready" ? state.mailbox.total_count.toLocaleString("ko-KR") : ""}
                 </span>
               </button>
             );
@@ -306,7 +300,6 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
                 <span className="ml-2 text-[12px] font-normal text-[#6b7280] dark:text-[#a3a7ba]">최근 {mails.length}통</span>
               )}
             </h2>
-            {isAdmin && (
             <Button
               aria-label="메일 새로고침"
               className="-my-1.5"
@@ -317,11 +310,8 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
             >
               <RefreshCw aria-hidden="true" className={cn(!current && "animate-spin")} />
             </Button>
-            )}
           </div>
-          {!isAdmin ? (
-            <p className="px-4 py-10 text-center text-[14px] text-[#6b7280] dark:text-[#a3a7ba]">{MEMBER_LOCKED_TEXT}</p>
-          ) : !current ? (
+          {!current ? (
             <p className="px-4 py-10 text-center text-[14px] text-[#6b7280] dark:text-[#a3a7ba]" role="status">
               메일을 불러오는 중입니다.
             </p>
@@ -368,9 +358,7 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
           aria-label={composing ? "메일 쓰기" : "메일 읽기"}
           className={cn(paneClass, paneHeightClass, "overflow-y-auto max-[1100px]:col-span-full")}
         >
-          {!isAdmin ? (
-            <p className="px-4 py-16 text-center text-[14px] text-[#6b7280] dark:text-[#a3a7ba]">{MEMBER_LOCKED_TEXT}</p>
-          ) : composing ? (
+          {composing ? (
             <form className="flex min-h-full flex-col" noValidate onSubmit={handleSend}>
               <div className="flex items-center justify-between border-b border-[#333] px-4 py-2 dark:border-[#6a6e86]">
                 <h2 className="text-[16px] font-bold">새 메일</h2>

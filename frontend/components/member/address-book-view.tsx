@@ -67,7 +67,7 @@ export function AddressBookView() {
 
   if (!profile) return null;
   const canEdit = book?.can_edit === true;
-  const backHref = profile.is_admin ? "/admin/mail-manager" : "/mail";
+  const back = profile.is_admin ? { href: "/admin/mail-manager", label: "메일 관리로" } : { href: "/mypage", label: "My Page로" };
 
   async function handleCopy(entry: AddressBookEntry) {
     try {
@@ -88,9 +88,9 @@ export function AddressBookView() {
   return (
     <main className="mx-auto grid w-full max-w-[1100px] flex-1 content-start gap-5 px-8 pt-7 pb-10 max-[900px]:px-4">
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-[650] text-[#586273] dark:text-[#a3a7ba]">
-        <Link className="inline-flex items-center gap-1.5 hover:text-inherit hover:underline" href={backHref}>
+        <Link className="inline-flex items-center gap-1.5 hover:text-inherit hover:underline" href={back.href}>
           <ArrowLeft aria-hidden="true" className="size-4" />
-          메일 관리로
+          {back.label}
         </Link>
         {!profile.is_admin && (
           <Link className="hover:text-inherit hover:underline" href="/office">

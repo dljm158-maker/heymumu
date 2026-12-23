@@ -39,7 +39,7 @@ async def finish_google_login(
     service = GoogleAuthService()
     try:
         session = await service.exchange_code(code, request.cookies.get(VERIFIER_COOKIE), error)
-        # 관리자는 /admin, 명단 회원은 /office. 명단에 없으면 쿠키를 주지 않고 Supabase 세션도 끝낸다.
+        # 관리자는 /admin, 명단 회원은 /office/roles(역할을 고르는 오피스). 명단에 없으면 쿠키를 주지 않고 Supabase 세션도 끝낸다.
         try:
             target = await AuthInteractor().google_login_target(session)
         except LoginError as login_error:

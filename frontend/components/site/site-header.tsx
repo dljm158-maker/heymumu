@@ -13,6 +13,7 @@ import { PAGE_GUTTER } from "@/components/site/page-container";
 import { GoogleUserMenu, NO_ACCESS } from "@/components/site/google-user-menu";
 import type { HeaderAccess } from "@/components/site/google-user-menu";
 import { ThemeToggle } from "@/components/site/theme-toggle";
+import { ROLE_OFFICE_HREF } from "@/lib/office-roles";
 import { isAdminPath, useAdminStore } from "@/lib/stores/admin-store";
 import { useAdminLogout } from "@/lib/use-admin-logout";
 
@@ -27,11 +28,11 @@ const SHORTCUTS = [
 const loginButtonClass =
   "h-[54px] min-w-[130px] rounded-lg px-6 text-[17px] font-[650] hover:bg-[#333] dark:hover:bg-white max-[480px]:h-[42px] max-[480px]:min-w-[100px]";
 
-// 메인 화면에서 런처 옆에 보일 아이콘. 관리자: 관리자 페이지와 라운지, 3팀: 사무실과 라운지, 다른 팀: 라운지
+// 메인 화면에서 런처 옆에 보일 아이콘. 관리자: 관리자 페이지와 라운지, 3팀: 사무실(역할을 고르는 오피스로 간다)과 라운지, 다른 팀: 라운지
 function accessLinks(access: HeaderAccess) {
   const links = [];
   if (access.is_admin) links.push({ href: "/admin", label: "관리자 페이지", icon: ShieldUser });
-  else if (access.can_enter_office) links.push({ href: "/office", label: "사무실", icon: ShieldUser });
+  else if (access.can_enter_office) links.push({ href: ROLE_OFFICE_HREF, label: "사무실", icon: ShieldUser });
   if (access.can_enter_lounge) links.push({ href: "/lounge", label: "공용 라운지", icon: Sofa });
   return links;
 }

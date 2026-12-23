@@ -108,8 +108,8 @@ export const OFFICE_ROLES: OfficeRole[] = [
   },
 ];
 
-// 역할을 고르는 오피스 화면의 주소. 지금은 관리자 화면 안에 있다. (팀원용 주소는 접속 권한 단계에서 정한다)
-export const ROLE_OFFICE_HREF = "/admin";
+// 역할을 고르는 오피스 화면의 주소. 관리자와 3팀이 함께 쓴다. (관리자 화면 /admin에도 같은 오피스가 있다)
+export const ROLE_OFFICE_HREF = "/office/roles";
 
 export function findOfficeRole(id: string | null): OfficeRole | undefined {
   return OFFICE_ROLES.find((role) => role.id === id);

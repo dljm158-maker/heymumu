@@ -70,9 +70,16 @@ export function MypageView() {
           )}
         </div>
         {profile.password_set && (
-          <Button nativeButton={false} render={<Link href={profile.can_enter_office ? "/office" : "/lounge"} />} variant="outline">
-            {profile.can_enter_office ? "사무실로" : "라운지로"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {profile.can_enter_office && (
+              <Button nativeButton={false} render={<Link href="/address-book" />} variant="outline">
+                주소록
+              </Button>
+            )}
+            <Button nativeButton={false} render={<Link href={profile.can_enter_office ? "/office" : "/lounge"} />} variant="outline">
+              {profile.can_enter_office ? "사무실로" : "라운지로"}
+            </Button>
+          </div>
         )}
       </header>
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Lock } from "lucide-react";
 import { OFFICE_ROLES } from "@/lib/office-roles";
 import type { OfficeRoleId } from "@/lib/office-roles";
 import { useOfficeRoleStore } from "@/lib/stores/office-role-store";
@@ -12,8 +13,8 @@ import type { LandmarkId, OfficeActorId } from "@/components/admin/office/office
 import type { AgentLabels, OfficeScene } from "@/components/admin/office/office-scene";
 import { cn } from "@/lib/utils";
 
-// 역할 선택 외에 오피스에 함께 세울 사람. 누르면 href로 바로 간다. (관리자 화면의 메일관리자)
-export type LinkActor = OfficeActor & { href: string };
+// 역할 선택 외에 오피스에 함께 세울 사람. 누르면 href로 바로 간다. href가 null이면 보이기만 하고 눌리지 않는다. (메일관리자)
+export type LinkActor = OfficeActor & { href: string | null };
 export type AgentStatuses = Partial<Record<OfficeActorId, AgentStatus>>;
 
 const NO_LINK_ACTORS: LinkActor[] = [];
@@ -106,11 +107,12 @@ export function RoleOffice({
           actors,
           labels,
           landmarks,
+          lockedIds: linkActors.filter((actor) => actor.href === null).map((actor) => actor.id),
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onStatus,
           onSelect: (id) => {
             const link = linkActors.find((actor) => actor.id === id);
-            if (link) router.push(link.href);
+            if (link?.href) router.push(link.href);
             else onSelect(OFFICE_ROLES.find((role) => role.id === id)?.id ?? null);
           },
           onTable: () => router.push("/lounge"),
@@ -215,19 +217,33 @@ export function RoleOffice({
           {linkActors.map((actor) => (
             <div className="contents" key={actor.id}>
               {bubble(actor)}
-              <Link
-                aria-label={`${actor.name}: ${statusOf(statuses, actor).activity}. 역할 화면으로 이동`}
-                className={tagClass}
-                data-tag={actor.id}
-                href={actor.href}
-                {...hoverProps(actor.id)}
-              >
-                {dot(actor)}
-                {actor.name}
-                <span aria-hidden="true" className="text-[#2f6fd6]">
-                  ↗
+              {actor.href === null ? (
+                <span
+                  className={cn(tagClass, "cursor-not-allowed bg-white/80 text-[#6b6f80] hover:bg-white/80")}
+                  data-tag={actor.id}
+                  title="관리자만 쓸 수 있어요"
+                  {...hoverProps(actor.id)}
+                >
+                  {dot(actor)}
+                  {actor.name}
+                  <Lock aria-hidden="true" className="size-3 flex-none" />
+                  <span className="sr-only">(관리자 전용)</span>
                 </span>
-              </Link>
+              ) : (
+                <Link
+                  aria-label={`${actor.name}: ${statusOf(statuses, actor).activity}. 역할 화면으로 이동`}
+                  className={tagClass}
+                  data-tag={actor.id}
+                  href={actor.href}
+                  {...hoverProps(actor.id)}
+                >
+                  {dot(actor)}
+                  {actor.name}
+                  <span aria-hidden="true" className="text-[#2f6fd6]">
+                    ↗
+                  </span>
+                </Link>
+              )}
             </div>
           ))}
         </>
