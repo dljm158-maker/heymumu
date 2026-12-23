@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from main import app
 from shared.auth.adapter.outbound.google_auth_adapter import ACCESS_COOKIE
 from shared.auth.adapter.outbound.login_code_limit_adapter import LoginCodeLimitAdapter
+from spokes.admin.mail.adapter.outbound.mail_adapter import MailService
 
 # 로그인할 수 있는 사람(관리자와 명단 회원)과 메일 번호 로그인을 처음부터 끝까지 확인한다.
 # Supabase는 메모리에 만든 가짜만 쓴다. 실제 Supabase, 메일, DB에는 닿지 않는다.
@@ -34,6 +35,8 @@ class FakeSupabase:
         self.roster_down = False
         self.send_status = 200
         self.verify_status = None
+        self.hits = {}
+        self.limit_status = 200
 
     async def send(self, _client, request, **kwargs):
         path, body = request.url.path, json.loads(request.content) if request.content else {}
@@ -44,6 +47,18 @@ class FakeSupabase:
     def answer(self, request, path, body):
         assert request.url.host == "fake.local"
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        if path == "/rest/v1/rpc/take_rate_limit":
+            if self.limit_status != 200:
+                return self.limit_status, {}
+            for rule in body["p_rules"]:
+                if self.hits.get(rule["key"], 0) >= rule["limit"]:
+                    return 200, rule["window_seconds"]
+            for rule in body["p_rules"]:
+                self.hits[rule["key"]] = self.hits.get(rule["key"], 0) + 1
+            return 200, 0
+        if path == "/rest/v1/rate_limit_hits":
+            self.hits.pop(request.url.params["key"].removeprefix("eq."), None)
+            return 200, []
         if path == "/rest/v1/users":
             return (503, {}) if self.roster_down else (200, self.roster)
         if path == "/auth/v1/admin/users":
@@ -258,6 +273,78 @@ def test_password_login(supabase, email, status_code, is_admin):
     else:
         assert response.json() == client.post("/auth/login", json={"email": email, "password": "wrong"}).json()
         assert "/auth/v1/logout" in supabase.paths()
+
+
+def login(email, password="wrong"):
+    return client.post("/auth/login", json={"email": email, "password": password})
+
+
+# 열 번 틀리면 맞는 비밀번호도 받지 않는다. 명단에 없는 메일도 같고, 다른 사람에게는 영향이 없다.
+@pytest.mark.parametrize("email", [ADMIN, TEAM3, "nobody@example.com"])
+def test_too_many_logins(supabase, email):
+    for person in (TEAM3, TEAM1):
+        supabase.accounts[person] = {"password": "old-password", "password_set": True}
+    for number in range(10):
+        assert login(email.upper() if number % 2 else f" {email} ").status_code == 401
+    supabase.calls.clear()
+    blocked = login(email, "old-password")
+    assert (blocked.status_code, blocked.json()["detail"]) == (
+        429,
+        "로그인을 여러 번 실패했어요. 15분 뒤에 다시 시도해 주세요. Google 로그인은 지금도 쓸 수 있어요.",
+    )
+    assert supabase.paths() == ["/rest/v1/rpc/take_rate_limit"]  # 비밀번호는 확인하지 않는다
+    assert login(TEAM1, "old-password").status_code == 200
+    assert email not in str(supabase.hits)
+
+
+# 성공하면 실패 횟수를 지운다. 명단 밖 계정은 비밀번호가 맞아도 지우지 않는다.
+def test_success_clears_failures(supabase):
+    for _ in range(9):
+        login(ADMIN), login(OUTSIDER)
+    assert login(ADMIN, "old-password").status_code == 200
+    assert login(OUTSIDER, "old-password").status_code == 401
+    assert login(ADMIN).status_code == 401
+    assert login(OUTSIDER).status_code == 429
+
+
+# 횟수를 셀 수 없으면 통과시키지 않는다.
+def test_login_without_counter(supabase):
+    supabase.limit_status = 500
+    assert login(ADMIN, "old-password").status_code == 503
+    assert "/auth/v1/token" not in supabase.paths()
+
+
+CONTACT = {"reply_to": "Visitor@example.com", "message": "hello"}
+
+
+@pytest.fixture
+def contact_mails(monkeypatch):
+    sent = []
+    monkeypatch.setattr(MailService, "send", lambda self, to, subject, **options: sent.append(options["reply_to"]) or "id")
+    return sent
+
+
+def test_contact_limits(supabase, contact_mails):
+    assert client.post("/contact", json=CONTACT).json() == {"sent": True}
+    rules = supabase.calls[-1][3]["p_rules"]
+    assert [(rule["limit"], rule["window_seconds"]) for rule in rules] == [(5, 3600), (5, 60), (50, 86400)]
+    assert "example.com" not in str(rules)
+    # 1분 제한이 풀려도 같은 회신 메일(대소문자 무시)은 한 시간에 다섯 통까지다.
+    for _ in range(4):
+        supabase.hits.pop("contact-minute")
+        assert client.post("/contact", json={**CONTACT, "reply_to": "visitor@EXAMPLE.com"}).status_code == 200
+    supabase.hits.pop("contact-minute")
+    blocked = client.post("/contact", json=CONTACT)
+    assert (blocked.status_code, blocked.json()["detail"]) == (429, "보낼 수 있는 문의 수를 넘었습니다. 1시간 뒤에 다시 시도해 주세요.")
+    assert client.post("/contact", json={**CONTACT, "reply_to": "other@example.com"}).status_code == 200
+    assert len(contact_mails) == 6
+
+
+def test_contact_without_counter(supabase, contact_mails):
+    supabase.limit_status = 500
+    assert client.post("/contact", json=CONTACT).status_code == 503
+    assert client.post("/contact", json={**CONTACT, "reply_to": "wrong"}).status_code == 422
+    assert contact_mails == []
 
 
 # 이미 로그인된 명단 밖 계정도 다음 요청부터 막힌다. /auth/me는 비로그인과 똑같이 답한다.

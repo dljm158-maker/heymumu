@@ -1,4 +1,5 @@
 import logging
+import math
 import os
 from dataclasses import dataclass
 
@@ -11,6 +12,11 @@ from shared.auth.adapter.outbound.google_auth_adapter import (
 )
 from shared.auth.adapter.outbound.login_code_limit_adapter import LoginCodeLimitAdapter
 from shared.auth.adapter.outbound.repositories.auth_repository import AuthRepository, RosterMember, RosterUnavailableError
+from shared.auth.adapter.outbound.repositories.rate_limit_repository import (
+    RateLimitRepository,
+    RateLimitRule,
+    RateLimitUnavailableError,
+)
 from shared.auth.domain.constants.auth_constant import AuthConstant
 from shared.auth.domain.entities.auth_entity import AuthEntity
 
@@ -58,6 +64,7 @@ class AuthInteractor:
         self._auth = AuthService()
         self._roster = AuthRepository()
         self._code_limit = LoginCodeLimitAdapter()
+        self._rate_limit = RateLimitRepository()
 
     # --- 관리자 API 공통 검사 ---
     async def require_admin(self, access_cookie: str | None, refresh_cookie: str | None) -> AdminSession:
@@ -101,14 +108,18 @@ class AuthInteractor:
 
     # --- 이메일·비밀번호 로그인 ---
     async def login(self, email: str, password: str) -> tuple[SupabaseSession, bool]:
-        """관리자는 그대로, 명단 회원은 last_login_at을 남기고 통과. 그 밖의 계정은 같은 실패 문구로 막는다."""
+        """관리자는 그대로, 명단 회원은 last_login_at을 남기고 통과. 그 밖의 계정은 같은 실패 문구로 막는다.
+        비밀번호를 확인하기 전에 먼저 세고, 로그인에 성공하면 지운다. 한꺼번에 많이 보내도 제한을 넘을 수 없다."""
+        limit_key = await self._count_login_attempt(email)
         session, verified_email, is_admin = await self._auth.login(email, password)
         if is_admin:
+            await self._clear_login_attempts(limit_key)
             return session, True
         member = await self._find_member_or_login_error(verified_email)
         if member is None:
             await GoogleAuthService().logout(session.access_token)
             raise LoginError(401, LOGIN_FAILED)
+        await self._clear_login_attempts(limit_key)
         await self._roster.touch_last_login(member.id)
         return session, False
 
@@ -184,6 +195,26 @@ class AuthInteractor:
         await self._auth.logout_other_devices(member.access_token)
 
     # --- 내부 ---
+    async def _count_login_attempt(self, email: str) -> str:
+        """명단에 없는 메일도 똑같이 센다. (누가 명단에 있는지 알 수 없게)"""
+        key = self._rate_limit.private_key("login", AuthEntity.normalize_email(email))
+        rule = RateLimitRule(key, AuthConstant.LOGIN_FAILURE_LIMIT, AuthConstant.LOGIN_FAILURE_WINDOW_SECONDS)
+        try:
+            wait = await self._rate_limit.take([rule])
+        except RateLimitUnavailableError as error:
+            raise LoginError(503, "지금은 로그인을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.") from error
+        if wait > 0:
+            minutes = math.ceil(wait / 60)
+            raise LoginError(429, f"로그인을 여러 번 실패했어요. {minutes}분 뒤에 다시 시도해 주세요. Google 로그인은 지금도 쓸 수 있어요.")
+        return key
+
+    async def _clear_login_attempts(self, key: str) -> None:
+        try:
+            await self._rate_limit.clear(key)
+        except RateLimitUnavailableError:
+            # 지우지 못해도 시간이 지나면 풀리므로 로그인은 막지 않는다.
+            logger.warning("login attempts were not cleared")
+
     async def _admin_member(self) -> RosterMember | None:
         """관리자 본인의 명단 정보. ADMIN_MEMBER_EMAIL로 이름과 번호(룸 자리)만 찾고 권한 판단에는 쓰지 않는다. 못 찾으면 None."""
         try:

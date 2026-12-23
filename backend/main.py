@@ -1,15 +1,14 @@
 import base64
 import binascii
 import logging
+import math
 import os
 import re
-import threading
-import time
-from collections import deque
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -20,6 +19,11 @@ from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, Mai
 from spokes.admin.mail.adapter.inbound.api.v1.router.admin_router import router as admin_router
 from shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router
 from shared.auth.adapter.inbound.api.v1.router.google_auth_router import router as google_auth_router
+from shared.auth.adapter.outbound.repositories.rate_limit_repository import (
+    RateLimitRepository,
+    RateLimitRule,
+    RateLimitUnavailableError,
+)
 from spokes.team.member.adapter.inbound.api.v1.router.member_router import admin_router as member_admin_router
 from spokes.team.member.adapter.inbound.api.v1.router.member_router import router as member_router
 from spokes.team.member.adapter.inbound.api.v1.router.office_room_router import router as office_room_router
@@ -37,11 +41,10 @@ EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 CONTACT_MAX_ATTACHMENTS = 3
 # 첨부 합계 한도. Vercel은 요청 하나를 약 4.5MB까지만 받고, base64로 보내면 크기가 약 1.33배가 되므로 3MB로 둔다.
 CONTACT_MAX_TOTAL_ATTACHMENT_BYTES = 3 * 1024 * 1024
-# 문의 메일 발송 제한: 모든 방문자를 합쳐 1분(60초)에 5통까지
-CONTACT_RATE_LIMIT = 5
-CONTACT_RATE_WINDOW_SECONDS = 60
-contact_send_times: deque[float] = deque()
-contact_rate_lock = threading.Lock()
+# 문의 메일 발송 제한. 횟수는 DB에 세므로 서버가 새로 켜져도 이어진다.
+CONTACT_SENDER_LIMIT, CONTACT_SENDER_WINDOW_SECONDS = 5, 60 * 60  # 회신 메일 하나당 (Drupal 문의 기능의 기본값)
+CONTACT_TOTAL_LIMIT, CONTACT_TOTAL_WINDOW_SECONDS = 5, 60  # 모든 방문자를 합쳐
+CONTACT_DAILY_LIMIT, CONTACT_DAILY_WINDOW_SECONDS = 50, 24 * 60 * 60  # 모든 방문자를 합쳐 (Resend 무료 한도 하루 100통의 절반)
 CONTACT_ATTACHMENT_TYPES = {
     ".png": ("image", "png"),
     ".jpg": ("image", "jpeg"),
@@ -145,9 +148,17 @@ class ContactMessage(BaseModel):
     )
 
 
+def format_wait(seconds: int) -> str:
+    if seconds < 60:
+        return f"{seconds}초"
+    if seconds < 60 * 60:
+        return f"{math.ceil(seconds / 60)}분"
+    return f"{math.ceil(seconds / 3600)}시간"
+
+
 # 문의 메일 발송
 @app.post("/contact")
-def send_contact_mail(contact: ContactMessage):
+async def send_contact_mail(contact: ContactMessage):
     reply_to = contact.reply_to.strip()
     message = contact.message.strip()
 
@@ -190,20 +201,31 @@ def send_contact_mail(contact: ContactMessage):
         )
 
     # 입력 검사를 통과한 발송 시도만 센다. 제한을 넘으면 보내지 않고 429를 돌려준다.
-    with contact_rate_lock:
-        now = time.monotonic()
-        while contact_send_times and now - contact_send_times[0] >= CONTACT_RATE_WINDOW_SECONDS:
-            contact_send_times.popleft()
-        if len(contact_send_times) >= CONTACT_RATE_LIMIT:
-            wait_seconds = int(CONTACT_RATE_WINDOW_SECONDS - (now - contact_send_times[0])) + 1
-            raise HTTPException(
-                status_code=429,
-                detail=f"메일은 1분에 {CONTACT_RATE_LIMIT}통까지 보낼 수 있습니다. {wait_seconds}초 뒤 다시 시도해 주세요.",
-            )
-        contact_send_times.append(now)
+    limits = RateLimitRepository()
+    try:
+        wait_seconds = await limits.take(
+            [
+                RateLimitRule(
+                    limits.private_key("contact", reply_to.lower()), CONTACT_SENDER_LIMIT, CONTACT_SENDER_WINDOW_SECONDS
+                ),
+                RateLimitRule("contact-minute", CONTACT_TOTAL_LIMIT, CONTACT_TOTAL_WINDOW_SECONDS),
+                RateLimitRule("contact-day", CONTACT_DAILY_LIMIT, CONTACT_DAILY_WINDOW_SECONDS),
+            ]
+        )
+    except RateLimitUnavailableError as error:
+        raise HTTPException(
+            status_code=503, detail="지금은 문의를 보낼 수 없습니다. 잠시 후 다시 시도해 주세요."
+        ) from error
+    if wait_seconds > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"보낼 수 있는 문의 수를 넘었습니다. {format_wait(wait_seconds)} 뒤에 다시 시도해 주세요.",
+        )
 
     try:
-        MailService().send(
+        # 메일 발송은 끝날 때까지 기다리는 함수라서, 다른 요청이 멈추지 않게 따로 실행한다.
+        await run_in_threadpool(
+            MailService().send,
             CONTACT_RECIPIENT,
             "[MeetMooai] 홈페이지 문의",
             text=f"회신 이메일: {reply_to}\n\n{message}",

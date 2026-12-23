@@ -124,3 +124,73 @@ commit;
 
 -- 취소할 때만 아래 줄의 주석을 풀어 실행한다. (저장된 보고서가 모두 지워진다)
 -- drop table if exists public.game_reports;
+
+-- ------------------------------------------------------------
+-- 2026-12-23: 횟수 제한 표와 함수 추가
+-- 이유: 비밀번호 로그인 실패와 문의 메일 횟수를 DB에서 센다. 서버 메모리에 세면 서버가 새로 켜질 때마다 0이 된다.
+-- 영향: 새 표 하나와 함수 하나만 만든다. 기존 표와 데이터는 그대로다.
+--       메일은 저장하지 않고 서버 비밀값으로 바꾼 값(key)만 남긴다. 시간이 지난 기록은 함수가 스스로 지운다.
+--       anon·authenticated는 쓸 수 없고, 백엔드(service_role)만 쓴다.
+-- ------------------------------------------------------------
+begin;
+
+create table public.rate_limit_hits (
+  id bigint generated always as identity primary key,
+  key text not null check (char_length(key) between 1 and 100),
+  created_at timestamptz not null,
+  expires_at timestamptz not null
+);
+create index rate_limit_hits_key_idx on public.rate_limit_hits (key, created_at);
+create index rate_limit_hits_expires_at_idx on public.rate_limit_hits (expires_at);
+
+alter table public.rate_limit_hits enable row level security;
+revoke all on table public.rate_limit_hits from public, anon, authenticated, service_role;
+grant select, insert, delete on table public.rate_limit_hits to service_role;
+
+-- p_rules: [{"key": "...", "limit": 10, "window_seconds": 900}]
+-- 모두 제한 안이면 한 번씩 세고 0, 하나라도 넘었으면 세지 않고 기다릴 초를 돌려준다.
+create function public.take_rate_limit(p_rules jsonb)
+returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_now timestamptz;
+  v_wait integer;
+begin
+  -- 동시에 온 요청도 한 줄로 세워 제한을 넘지 못하게 한다.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('public.rate_limit_hits'));
+  v_now := pg_catalog.clock_timestamp();
+  delete from public.rate_limit_hits where expires_at <= v_now;
+
+  select coalesce(max(ceil(extract(epoch from blocked.created_at + r.window_seconds * interval '1 second' - v_now))), 0)::integer
+  into v_wait
+  from pg_catalog.jsonb_to_recordset(p_rules) as r(key text, "limit" integer, window_seconds integer)
+  cross join lateral (
+    -- 최근 것부터 세어 limit번째 기록. 이 기록이 시간 안에 있으면 제한에 걸린 것이다.
+    select h.created_at
+    from public.rate_limit_hits h
+    where h.key = r.key and h.created_at > v_now - r.window_seconds * interval '1 second'
+    order by h.created_at desc, h.id desc
+    offset r."limit" - 1 limit 1
+  ) as blocked;
+
+  if v_wait > 0 then
+    return v_wait;
+  end if;
+  insert into public.rate_limit_hits (key, created_at, expires_at)
+  select r.key, v_now, v_now + r.window_seconds * interval '1 second'
+  from pg_catalog.jsonb_to_recordset(p_rules) as r(key text, "limit" integer, window_seconds integer);
+  return 0;
+end;
+$$;
+revoke all on function public.take_rate_limit(jsonb) from public, anon, authenticated;
+grant execute on function public.take_rate_limit(jsonb) to service_role;
+
+commit;
+
+-- 취소할 때만 아래 줄의 주석을 풀어 실행한다. (횟수 제한을 쓰는 코드를 먼저 되돌린 뒤에 실행한다)
+-- begin;
+-- drop function if exists public.take_rate_limit(jsonb);
+-- drop table if exists public.rate_limit_hits;
+-- commit;
