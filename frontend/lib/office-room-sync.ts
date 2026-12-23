@@ -1,7 +1,7 @@
 import { MemberApiError } from "@/lib/member-api";
 import { refreshOfficeRooms, resetOfficeRooms, useOfficeRoomStore } from "@/lib/stores/office-room-store";
 
-const ACTIVE_MS = 15_000; // 오피스나 사무실 화면을 보고 있을 때
+const ACTIVE_MS = 15_000; // 라운지나 사무실 화면을 보고 있을 때
 const SLOW_MS = 60_000; // 다른 탭, 다른 화면, 자리 비움. 서버는 신호가 3분 끊기면 룸을 비우므로 그보다 충분히 짧아야 한다
 const MAX_RETRY_MS = 120_000;
 const IDLE_MS = 10 * 60_000; // 마우스나 키보드를 이만큼 쓰지 않으면 자리 비움
@@ -11,7 +11,7 @@ const ACTIVITY_EVENTS = ["pointermove", "pointerdown", "keydown", "wheel", "touc
 
 export type OfficeRoomSync = { setOfficeScreen: (officeScreen: boolean) => void; stop: () => void };
 
-// 내 룸을 유지하는 신호와 상태 확인을 주기적으로 보낸다. 오피스 화면이 아니고 내 룸도 없으면 쉰다.
+// 내 룸을 유지하는 신호와 상태 확인을 주기적으로 보낸다. 라운지 화면이 아니고 내 룸도 없으면 쉰다.
 export function startOfficeRoomSync(): OfficeRoomSync {
   let timer: number | undefined;
   let officeScreen = false;

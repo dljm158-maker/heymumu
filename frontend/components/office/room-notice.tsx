@@ -26,7 +26,7 @@ export function RoomNotice() {
   );
 }
 
-// 상태 확인이 계속 실패할 때 사무실과 오피스 제목 아래에 보이는 안내
+// 상태 확인이 계속 실패할 때 사무실과 라운지 제목 아래에 보이는 안내
 export function UnstableNotice() {
   const unstable = useOfficeRoomStore((state) => state.unstable && state.rooms !== null);
   if (!unstable) return null;

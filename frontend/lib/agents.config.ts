@@ -1,9 +1,9 @@
 // 관리자 화면의 에이전트 설정. 이 배열이 상세 화면(/admin/{id})을 모두 만든다.
-// AI 오피스와 목록에는 adminOnly인 에이전트(메일관리자, 게이머)만 나온다. 함께 나오는 역할 캐릭터 5명은 lib/office-roles.ts에 있다.
+// 라운지와 목록에는 adminOnly인 에이전트(메일관리자, 게이머)만 나온다. 함께 나오는 역할 캐릭터 5명은 lib/office-roles.ts에 있다.
 // - 준비 중인 에이전트에 실제 기능을 붙일 때: status를 "live"로 바꾸고,
 //   app/(site)/admin/[agentId]/page.tsx의 WORKSPACES에 화면 컴포넌트를 등록한다.
-// - 사무실 안의 자리와 움직임은 components/admin/office/office-layout.ts의 STATIONS에서 정한다.
-// - 오피스에서의 움직임과 말풍선은 화면 연출이며 백엔드와 연결되지 않았다.
+// - 라운지 안의 자리와 움직임은 components/admin/office/office-layout.ts의 LOUNGE_STOPS에서 정한다.
+// - 라운지에서의 움직임과 말풍선은 화면 연출이며 백엔드와 연결되지 않았다.
 
 export type AgentId =
   | "producer"
@@ -41,7 +41,7 @@ export type AgentConfig = {
   name: string;
   englishName: string;
   status: "live" | "preparing";
-  adminOnly?: boolean; // true면 관리자만 연다. 팀원에게는 오피스에서 자물쇠로 보이고 /office/{id}에서도 내용이 나오지 않는다.
+  adminOnly?: boolean; // true면 관리자만 연다. 팀원에게는 라운지에서 자물쇠로 보이고 /office/{id}에서도 내용이 나오지 않는다.
   summary: string;
   look: AgentLook;
   workLines: string[]; // 자기 자리에서 일할 때 말풍선

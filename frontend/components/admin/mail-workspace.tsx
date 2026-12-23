@@ -222,7 +222,7 @@ function MailWorkspaceContent() {
         href="/admin"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        AI 오피스로 돌아가기
+        관리자 화면으로 돌아가기
       </Link>
 
       <header className="mt-5 flex flex-wrap items-center gap-4">

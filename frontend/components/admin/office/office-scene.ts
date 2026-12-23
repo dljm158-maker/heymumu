@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { AgentMachine, updateConversations } from "@/components/admin/office/agent-machine";
+import { AgentMachine } from "@/components/admin/office/agent-machine";
 import type { AgentStatus, OfficeActor } from "@/components/admin/office/agent-machine";
 import { OfficeCharacter } from "@/components/admin/office/office-character";
-import { distance, FURNITURE, LANDMARKS, ROOM, STATIONS } from "@/components/admin/office/office-layout";
+import { GAME_ZONE, HALL, LANDMARKS, MAIL_ZONE, WALL_HEIGHT } from "@/components/admin/office/office-layout";
 import type { LandmarkId, OfficeActorId } from "@/components/admin/office/office-layout";
-import { buildRoom } from "@/components/admin/office/office-room";
+import { buildLounge } from "@/components/admin/office/lounge-model";
 
 // action: 그 사람을 골랐을 때 머리 위에 뜨는 버튼 (없는 사람도 있다)
 export type AgentLabels = { bubble: HTMLElement; tag: HTMLElement; action: HTMLElement | null };
@@ -15,11 +15,10 @@ export type OfficeSceneOptions = {
   actors: OfficeActor[];
   labels: Map<OfficeActorId, AgentLabels>;
   landmarks: Map<LandmarkId, HTMLElement>;
-  lockedIds: OfficeActorId[]; // 보이기만 하고 눌리지 않는 사람
+  lockedIds: OfficeActorId[]; // 관리자만 쓸 수 있는 사람 (팀원이 볼 때)
   reducedMotion: boolean;
   onStatus: (id: OfficeActorId, status: AgentStatus) => void;
   onSelect: (id: OfficeActorId | null) => void; // 빈 곳을 누르면 null
-  onTable: () => void; // 가운데 테이블을 누름
 };
 
 export type OfficeScene = {
@@ -28,11 +27,10 @@ export type OfficeScene = {
   dispose: () => void;
 };
 
-const CHAIR_PUSH = 0.42; // 일어날 때 의자가 뒤로 밀리는 거리
 const LABEL_GAP = 4;
-const FRAME_MARGIN = 1.04; // 사무실 둘레 여백
+const FRAME_MARGIN = 1.04; // 라운지 둘레 여백
 // 카메라는 (+x, +z) 모서리 쪽 위에서 비스듬히(약 30도) 내려다본다.
-const CAMERA_DIRECTION = new THREE.Vector3(1, 0.82, 1).normalize();
+const CAMERA_DIRECTION = new THREE.Vector3(1, 0.86, 1).normalize();
 const CAMERA_TARGET = new THREE.Vector3(0, 0.4, 0);
 
 type LabelBox = { left: number; top: number; width: number; height: number };
@@ -53,9 +51,9 @@ function overlaps(a: LabelBox, b: LabelBox): boolean {
   );
 }
 
-// 3D 사무실을 만들고 매 프레임 움직인다. WebGL을 쓸 수 없으면 오류를 던진다.
+// 3D 라운지를 만들고 매 프레임 움직인다. WebGL을 쓸 수 없으면 오류를 던진다.
 export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
-  const { container, canvas, labels, landmarks, lockedIds, reducedMotion, onStatus, onSelect, onTable } = options;
+  const { container, canvas, labels, landmarks, lockedIds, reducedMotion, onStatus, onSelect } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -71,24 +69,15 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
   camera.updateMatrixWorld();
   addLights(scene);
 
-  const room = buildRoom();
-  scene.add(room.root);
-
-  // 가운데 테이블을 누르기 쉽게 꽃병까지 감싸는 보이지 않는 클릭 영역
-  const tableArea = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.95, 0.95, 1.05, 24),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }),
-  );
-  tableArea.position.set(FURNITURE.meetingTable.x, 0.52, FURNITURE.meetingTable.z);
-  scene.add(tableArea);
+  scene.add(buildLounge());
 
   const actors: Actor[] = [];
-  options.actors.forEach((agent, index) => {
+  options.actors.forEach((agent) => {
     const agentLabels = labels.get(agent.id);
     if (!agentLabels) return;
     const character = new OfficeCharacter(agent.look);
     scene.add(character.group);
-    actors.push({ machine: new AgentMachine(agent, index), character, labels: agentLabels, status: "", labelTops: [] });
+    actors.push({ machine: new AgentMachine(agent), character, labels: agentLabels, status: "", labelTops: [] });
   });
   const machines = actors.map((actor) => actor.machine);
 
@@ -115,14 +104,10 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
 
   function draw(delta: number): void {
     time += delta;
-    if (delta > 0) {
-      machines.forEach((machine) => machine.update(delta, machines.filter((other) => other !== machine)));
-      updateConversations(machines);
-    }
+    if (delta > 0) machines.forEach((machine) => machine.update(delta));
     actors.forEach((actor) => {
       const { machine, character } = actor;
       character.update(machine, time, delta, hovered === machine.id || selected === machine.id);
-      moveChair(machine, delta);
       const status = `${machine.state}|${machine.activity}`;
       if (status !== actor.status) {
         actor.status = status;
@@ -131,19 +116,6 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
     });
     renderer.render(scene, camera);
     placeLabels(delta);
-  }
-
-  // 앉으면 의자를 책상 쪽으로 당기고, 일어나면 뒤로 민다.
-  function moveChair(machine: AgentMachine, delta: number): void {
-    const chair = room.chairs.get(machine.id);
-    if (!chair) return;
-    const { seat, heading } = STATIONS[machine.id];
-    const seated = distance(machine.position, seat) < 0.1 ? machine.sitting : 0;
-    const push = CHAIR_PUSH * (1 - seated);
-    const wantedX = seat.x - Math.sin(heading) * push;
-    const wantedZ = seat.z - Math.cos(heading) * push;
-    chair.position.x = delta === 0 ? wantedX : THREE.MathUtils.damp(chair.position.x, wantedX, 10, delta);
-    chair.position.z = delta === 0 ? wantedZ : THREE.MathUtils.damp(chair.position.z, wantedZ, 10, delta);
   }
 
   // 3D 위치를 화면 좌표로 바꿔 말풍선과 이름표를 옮긴다. 겹치면 뒤에 있는 것을 위로 민다.
@@ -227,15 +199,14 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
   }
 
   const raycaster = new THREE.Raycaster();
-  function targetAt(event: MouseEvent): OfficeActorId | "table" | null {
+  function targetAt(event: MouseEvent): OfficeActorId | null {
     const bounds = canvas.getBoundingClientRect();
     const pointer = new THREE.Vector2(
       ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
       1 - ((event.clientY - bounds.top) / bounds.height) * 2,
     );
     raycaster.setFromCamera(pointer, camera);
-    const [hit] = raycaster.intersectObjects([tableArea, ...actors.map((actor) => actor.character.hitArea)]);
-    if (hit?.object === tableArea) return "table";
+    const [hit] = raycaster.intersectObjects(actors.map((actor) => actor.character.hitArea));
     return actors.find((actor) => actor.character.hitArea === hit?.object)?.machine.id ?? null;
   }
 
@@ -253,18 +224,15 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
     if (reducedMotion) draw(0);
   }
 
-  const isLocked = (target: OfficeActorId | "table" | null) => lockedIds.some((id) => id === target);
+  const isLocked = (target: OfficeActorId | null) => lockedIds.some((id) => id === target);
   const handleMove = (event: PointerEvent) => {
     const target = targetAt(event);
     canvas.style.cursor = isLocked(target) ? "not-allowed" : target ? "pointer" : "default";
-    setHovered(target === "table" ? null : target);
+    setHovered(target);
   };
   const handleLeave = () => setHovered(null);
   const handleClick = (event: MouseEvent) => {
-    const target = targetAt(event);
-    if (isLocked(target)) return;
-    if (target === "table") onTable();
-    else onSelect(target);
+    onSelect(targetAt(event));
   };
   canvas.addEventListener("pointermove", handleMove);
   canvas.addEventListener("pointerleave", handleLeave);
@@ -307,14 +275,18 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
   };
 }
 
-// 사무실 모서리와 벽 윗부분이 모두 화면에 들어오도록 카메라 범위를 맞춘다.
-const FRAME_POINTS = (() => {
-  const edge = ROOM.max + 0.25;
-  const points: THREE.Vector3[] = [];
-  for (const x of [-edge, edge]) for (const z of [-edge, edge]) points.push(new THREE.Vector3(x, -0.32, z));
-  for (const [x, z] of [[-edge, -edge], [edge, -edge], [-edge, edge]]) points.push(new THREE.Vector3(x, ROOM.wallHeight + 0.1, z));
-  return points;
-})();
+// 라운지 모서리와 벽 윗부분이 모두 화면에 들어오도록 카메라 범위를 맞춘다.
+const FRAME_POINTS = [
+  new THREE.Vector3(HALL.minX - 0.2, WALL_HEIGHT + 0.05, HALL.minZ - 0.2),
+  new THREE.Vector3(HALL.minX - 0.2, WALL_HEIGHT, HALL.maxZ),
+  new THREE.Vector3(HALL.maxX, WALL_HEIGHT, HALL.minZ - 0.2),
+  new THREE.Vector3(-4.05, 3.65, -1.9), // 천장 조명 줄 끝
+  new THREE.Vector3(HALL.maxX, -0.32, HALL.maxZ),
+  new THREE.Vector3(GAME_ZONE.minX - 0.1, -0.32, GAME_ZONE.maxZ),
+  new THREE.Vector3(GAME_ZONE.maxX, -0.32, GAME_ZONE.maxZ),
+  new THREE.Vector3(MAIL_ZONE.maxX, -0.32, MAIL_ZONE.minZ - 0.1),
+  new THREE.Vector3(MAIL_ZONE.maxX, -0.32, MAIL_ZONE.maxZ),
+];
 
 function fitCamera(camera: THREE.OrthographicCamera, aspect: number): void {
   const local = new THREE.Vector3();
@@ -352,16 +324,20 @@ function addLights(scene: THREE.Scene): void {
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.025;
   sun.shadow.radius = 4;
-  const reach = ROOM.max + 4;
+  const reach = MAIL_ZONE.maxX + 4;
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40 });
   const fill = new THREE.DirectionalLight("#dfe9ff", 0.7);
   fill.position.set(8, 6, 8);
   scene.add(sun, sun.target, fill);
 }
 
-function disposeScene(scene: THREE.Scene): void {
+export function disposeScene(scene: THREE.Scene): void {
   scene.traverse((object) => {
     if (object instanceof THREE.DirectionalLight) object.dispose();
+    if (object instanceof THREE.Sprite) {
+      object.material.map?.dispose();
+      object.material.dispose();
+    }
     if (!(object instanceof THREE.Mesh)) return;
     const mesh: THREE.Mesh = object;
     mesh.geometry.dispose();

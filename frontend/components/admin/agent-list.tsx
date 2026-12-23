@@ -5,7 +5,7 @@ import { ADMIN_ACTORS, LOCKED_ADMIN_ACTORS } from "@/components/admin/agent-offi
 import { ActorSummary, RoleList, ROW_CLASS } from "@/components/office/role-list";
 import { cn } from "@/lib/utils";
 
-// 오피스 아래 목록: 역할 선택 목록에 관리자 전용 에이전트(메일관리자, 게이머)를 더한 것. 3D를 쓸 수 없을 때도 이 목록으로 같은 일을 할 수 있다.
+// 라운지 아래 목록: 역할 선택 목록에 관리자 전용 에이전트(메일관리자, 게이머)를 더한 것. 3D를 쓸 수 없을 때도 이 목록으로 같은 일을 할 수 있다.
 export function AgentList({
   adminLocked = false,
   ...props

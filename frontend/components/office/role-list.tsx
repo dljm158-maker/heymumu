@@ -1,14 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { ChevronRight, Sofa } from "lucide-react";
 import { OFFICE_ROLES } from "@/lib/office-roles";
 import type { OfficeRoleId } from "@/lib/office-roles";
 import { takenRoom, useMyOfficeRole, useOfficeRoomStore } from "@/lib/stores/office-room-store";
 import { AgentAvatar } from "@/components/admin/agent-avatar";
 import type { OfficeActor } from "@/components/admin/office/agent-machine";
-import { STATE_DOT_CLASS, statusOf, useEnterOffice } from "@/components/office/role-office";
+import { statusOf, useEnterOffice } from "@/components/office/role-office";
 import type { AgentStatuses } from "@/components/office/role-office";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -30,7 +28,7 @@ export function ActorSummary({ actor, statuses, note }: { actor: OfficeActor; st
           <span className="text-[13px] text-[#6b7280] dark:text-[#a3a7ba]">{note}</span>
         </span>
         <span className="mt-1 flex items-center gap-1.5 text-[14px] text-[#586273] dark:text-[#a3a7ba]">
-          <span aria-hidden="true" className={cn("size-2 flex-none rounded-full", STATE_DOT_CLASS[status.state])} />
+          <span aria-hidden="true" className="size-2 flex-none rounded-full bg-[#2fb573]" />
           <span aria-live="off">{status.activity}</span>
         </span>
       </span>
@@ -38,8 +36,8 @@ export function ActorSummary({ actor, statuses, note }: { actor: OfficeActor; st
   );
 }
 
-// 3D 오피스와 같은 순서로 쓰는 2D 목록: 역할을 누르면 그 아래에 "사무실로 이동"이 나온다.
-// children: 역할과 라운지 사이에 넣을 줄 (메일관리자, 게이머)
+// 3D 라운지와 같은 순서로 쓰는 2D 목록: 역할을 누르면 그 아래에 "사무실로 이동"이 나온다.
+// children: 역할 아래에 넣을 줄 (메일관리자, 게이머)
 export function RoleList({
   statuses,
   selected,
@@ -92,15 +90,6 @@ export function RoleList({
         );
       })}
       {children}
-      <li>
-        <Link className={cn(ROW_CLASS, frameClass)} href="/lounge">
-          <span className="grid size-14 flex-none place-items-center bg-[#5b3a7a] text-white">
-            <Sofa aria-hidden="true" className="size-7" />
-          </span>
-          <span className="min-w-0 flex-1 text-[18px] font-bold">공용 라운지</span>
-          <ChevronRight aria-hidden="true" className="size-5 flex-none text-[#6b7280]" />
-        </Link>
-      </li>
     </ul>
   );
 }

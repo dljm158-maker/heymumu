@@ -5,34 +5,30 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { OFFICE_ROLES } from "@/lib/office-roles";
-import type { OfficeRoleId } from "@/lib/office-roles";
+import type { OfficeRole, OfficeRoleId } from "@/lib/office-roles";
 import { enterRoom, ROOM_TAKEN_MESSAGE, showRoomNotice, takenRoom, useMyOfficeRole, useOfficeRoomStore } from "@/lib/stores/office-room-store";
-import type { AgentState, AgentStatus, OfficeActor } from "@/components/admin/office/agent-machine";
-import { LANDMARKS } from "@/components/admin/office/office-layout";
+import type { AgentStatus, OfficeActor } from "@/components/admin/office/agent-machine";
+import { LANDMARKS, LOUNGE_STOPS } from "@/components/admin/office/office-layout";
 import type { LandmarkId, OfficeActorId } from "@/components/admin/office/office-layout";
 import type { AgentLabels, OfficeScene } from "@/components/admin/office/office-scene";
 import { RoomNotice } from "@/components/office/room-notice";
 import { cn } from "@/lib/utils";
 
-// 역할 선택 외에 오피스에 함께 세울 사람. 누르면 href로 바로 간다. href가 null이면 보이기만 하고 눌리지 않는다. (메일관리자, 게이머)
-export type LinkActor = OfficeActor & { href: string | null };
+// 라운지에 있는 사람. canMoveToOffice가 true면 누를 때 "사무실로 이동"이 뜨고, false면 라운지에만 있는 사람이다.
+type RoleActor = OfficeRole & { canMoveToOffice: true };
+// 라운지에만 있는 사람(메일관리자, 게이머). 누르면 href로 바로 간다. href가 null이면 관리자만 쓸 수 있다고 알려 준다.
+export type LinkActor = OfficeActor & { canMoveToOffice: false; href: string | null; restLine: string };
+
+const ROLE_ACTORS: RoleActor[] = OFFICE_ROLES.map((role) => ({ ...role, canMoveToOffice: true }));
 export type AgentStatuses = Partial<Record<OfficeActorId, AgentStatus>>;
 
 const NO_LINK_ACTORS: LinkActor[] = [];
 
-// 상태 점 색: 업무 중 초록, 이동 중 노랑, 대기·휴식 중 파랑
-export const STATE_DOT_CLASS: Record<AgentState, string> = {
-  SITTING_WORKING: "bg-[#2fb573]",
-  WALKING: "bg-[#f2b632]",
-  STANDING_IDLE: "bg-[#4a90e2]",
-  RESTING: "bg-[#4a90e2]",
-};
-
 export function statusOf(statuses: AgentStatuses, actor: OfficeActor): AgentStatus {
-  return statuses[actor.id] ?? { state: "SITTING_WORKING", activity: actor.workLines[0] };
+  return statuses[actor.id] ?? { state: "RESTING", activity: LOUNGE_STOPS[actor.id][0].activities[0] };
 }
 
-// 3D 오피스와 2D 목록이 함께 쓰는 상태: 지금 하는 일(화면 연출)과 누른 역할. 다른 사람이 쓰는 역할은 고를 수 없다.
+// 3D 라운지와 2D 목록이 함께 쓰는 상태: 지금 하는 일(화면 연출)과 누른 역할. 다른 사람이 쓰는 역할은 고를 수 없다.
 export function useRoleOffice() {
   const [statuses, setStatuses] = useState<AgentStatuses>({});
   const [picked, setPicked] = useState<OfficeRoleId | null>(null);
@@ -58,12 +54,12 @@ export function useEnterOffice() {
 }
 
 const tagClass =
-  "invisible absolute top-0 left-0 flex items-center gap-1.5 rounded-md bg-white/95 px-2.5 py-1.5 text-[13px] leading-none font-bold whitespace-nowrap text-[#1b1d27] shadow-[0_1px_4px_rgba(0,0,0,0.25)] hover:bg-[#fff6dc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd166] max-[900px]:gap-1 max-[900px]:px-1.5 max-[900px]:py-1 max-[900px]:text-[10px]";
+  "invisible absolute top-0 left-0 flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] leading-none font-bold whitespace-nowrap text-[#1b1d27] shadow-[0_1px_4px_rgba(0,0,0,0.25)] hover:bg-[#fff6dc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd166] max-[900px]:gap-1 max-[900px]:px-1.5 max-[900px]:py-1 max-[900px]:text-[10px]";
 const landmarkClass =
-  "invisible absolute top-0 left-0 rounded-md bg-[#1b1d27]/85 px-2 py-1 text-[12px] leading-none font-bold whitespace-nowrap text-white max-[900px]:text-[10px]";
+  "invisible absolute top-0 left-0 rounded-full bg-white px-3 py-1.5 text-[13px] leading-none font-bold whitespace-nowrap text-[#1b1d27] shadow-[0_1px_4px_rgba(0,0,0,0.25)] max-[900px]:text-[10px]";
 
-// 역할을 고르는 3D 오피스. 역할 캐릭터(또는 이름표)를 누르면 머리 위에 "사무실로 이동" 버튼이 뜬다.
-// 가운데 테이블을 누르면 공용 라운지로 간다. 메일이나 관리자 정보는 모르고, 필요한 사람은 linkActors로 받는다.
+// 역할을 고르는 3D 라운지. 역할 캐릭터(또는 이름표)를 누르면 머리 위에 "사무실로 이동" 버튼이 뜬다.
+// 메일이나 관리자 정보는 모르고, 필요한 사람은 linkActors로 받는다.
 export function RoleOffice({
   statuses,
   onStatus,
@@ -87,6 +83,16 @@ export function RoleOffice({
   const sceneRef = useRef<OfficeScene | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading");
 
+  // 라운지에만 있는 사람을 눌렀을 때. 관리자는 그 화면으로 가고, 팀원에게는 안내만 보인다.
+  const openLinkActor = useCallback(
+    (actor: LinkActor) => {
+      onSelect(null); // 떠 있던 "사무실로 이동"을 닫는다
+      if (actor.href) router.push(actor.href);
+      else showRoomNotice(`${actor.name}: ${actor.restLine}. 관리자만 쓸 수 있어요.`);
+    },
+    [onSelect, router],
+  );
+
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
@@ -97,7 +103,7 @@ export function RoleOffice({
     import("@/components/admin/office/office-scene")
       .then(({ createOfficeScene }) => {
         if (cancelled) return;
-        const actors: OfficeActor[] = [...OFFICE_ROLES, ...linkActors];
+        const actors = [...ROLE_ACTORS, ...linkActors];
         const labels = new Map<OfficeActorId, AgentLabels>();
         for (const { id } of actors) {
           const bubble = container.querySelector<HTMLElement>(`[data-bubble="${id}"]`);
@@ -120,11 +126,11 @@ export function RoleOffice({
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onStatus,
           onSelect: (id) => {
-            const link = linkActors.find((actor) => actor.id === id);
-            if (link?.href) router.push(link.href);
-            else onSelect(OFFICE_ROLES.find((role) => role.id === id)?.id ?? null);
+            const actor = actors.find((item) => item.id === id);
+            if (!actor) onSelect(null);
+            else if (actor.canMoveToOffice) onSelect(actor.id);
+            else openLinkActor(actor);
           },
-          onTable: () => router.push("/lounge"),
         });
         setPhase("ready");
       })
@@ -137,7 +143,7 @@ export function RoleOffice({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [linkActors, onSelect, onStatus, router]);
+  }, [linkActors, onSelect, onStatus, openLinkActor]);
 
   useEffect(() => {
     sceneRef.current?.setSelected(selected);
@@ -160,14 +166,14 @@ export function RoleOffice({
       {statusOf(statuses, actor).activity}
     </span>
   );
-  const dot = (actor: OfficeActor) => (
-    <span aria-hidden="true" className={cn("size-2 flex-none rounded-full", STATE_DOT_CLASS[statusOf(statuses, actor).state])} />
+  const dot = (
+    <span aria-hidden="true" className="size-2 flex-none rounded-full bg-[#2fb573]" />
   );
 
   return (
     <div
-      aria-label="AI 오피스: 역할 캐릭터들이 3D 사무실을 돌아다니며 일하는 모습(화면 연출)"
-      className="relative aspect-[16/9] w-full overflow-hidden bg-[#f3f2ef] select-none max-[600px]:aspect-square"
+      aria-label="라운지: 캐릭터들이 커피 바, 자판기, 소파, 게임 존, 우편 코너에서 쉬는 3D 화면(화면 연출)"
+      className="relative aspect-[16/9] w-full overflow-hidden bg-[#f4f2ee] select-none max-[600px]:aspect-[4/3]"
       ref={containerRef}
       role="group"
     >
@@ -177,7 +183,7 @@ export function RoleOffice({
       {phase !== "ready" && (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-[14px] text-[#6b6f80]" role="status">
           {phase === "loading"
-            ? "사무실을 불러오는 중입니다."
+            ? "라운지를 불러오는 중입니다."
             : "이 브라우저에서는 3D 화면을 표시할 수 없습니다. 아래 목록에서 역할을 골라 주세요."}
         </p>
       )}
@@ -188,16 +194,6 @@ export function RoleOffice({
           <span aria-hidden="true" className={cn(landmarkClass, "pointer-events-none")} data-landmark="mailbox">
             {LANDMARKS.mailbox.label}
           </span>
-          <Link
-            className={cn(
-              landmarkClass,
-              "bg-[#5b3a7a] px-2.5 py-1.5 hover:bg-[#744c9b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd166]",
-            )}
-            data-landmark="lounge"
-            href="/lounge"
-          >
-            {LANDMARKS.lounge.label}
-          </Link>
           {OFFICE_ROLES.map((role) => {
             const taken = takenRoom(rooms, role.id);
             return (
@@ -213,8 +209,8 @@ export function RoleOffice({
                   type="button"
                   {...hoverProps(role.id)}
                 >
-                  {dot(role)}
-                  {role.name}
+                  {dot}
+                  {role.shortName}
                   {taken && <span className="rounded bg-[#6b6f80] px-1.5 py-0.5 text-[11px] text-white max-[900px]:text-[9px]">사용 중 · {taken.name}</span>}
                   {myRole?.id === role.id && <span className="rounded bg-[#8a5a00] px-1.5 py-0.5 text-[11px] text-white max-[900px]:text-[9px]">내 룸</span>}
                 </button>
@@ -235,17 +231,18 @@ export function RoleOffice({
             <div className="contents" key={actor.id}>
               {bubble(actor)}
               {actor.href === null ? (
-                <span
-                  className={cn(tagClass, "cursor-not-allowed bg-white/80 text-[#6b6f80] hover:bg-white/80")}
+                <button
+                  className={cn(tagClass, "cursor-not-allowed")}
                   data-tag={actor.id}
-                  title="관리자만 쓸 수 있어요"
+                  onClick={() => openLinkActor(actor)}
+                  type="button"
                   {...hoverProps(actor.id)}
                 >
-                  {dot(actor)}
+                  {dot}
                   {actor.name}
                   <Lock aria-hidden="true" className="size-3 flex-none" />
                   <span className="sr-only">(관리자 전용)</span>
-                </span>
+                </button>
               ) : (
                 <Link
                   aria-label={`${actor.name}: ${statusOf(statuses, actor).activity}. 역할 화면으로 이동`}
@@ -254,7 +251,7 @@ export function RoleOffice({
                   href={actor.href}
                   {...hoverProps(actor.id)}
                 >
-                  {dot(actor)}
+                  {dot}
                   {actor.name}
                   <span aria-hidden="true" className="text-[#2f6fd6]">
                     ↗

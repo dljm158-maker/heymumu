@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ROLE_OFFICE_HREF } from "@/lib/office-roles";
+import { LOUNGE_HREF } from "@/lib/office-roles";
 import { useOfficeRoomStore } from "@/lib/stores/office-room-store";
 import { Button } from "@/components/ui/button";
 
@@ -21,8 +21,8 @@ export function RoleRequired() {
     <main className="grid flex-1 place-content-center justify-items-center gap-4 px-4 py-16 text-center">
       <h1 className="text-[24px] font-bold">{roomLost ? "내 룸이 비워졌어요" : "먼저 역할을 골라 주세요"}</h1>
       {roomLost && <p className="text-[16px]">연결이 3분 넘게 끊겼거나 다른 곳에서 로그아웃했어요. 역할을 다시 골라 주세요.</p>}
-      <Button className="h-11 px-5 text-[15px]" nativeButton={false} render={<Link href={ROLE_OFFICE_HREF} />}>
-        오피스로 가기
+      <Button className="h-11 px-5 text-[15px]" nativeButton={false} render={<Link href={LOUNGE_HREF} />}>
+        라운지로 가기
       </Button>
     </main>
   );

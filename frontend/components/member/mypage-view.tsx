@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 const inputClass = "h-10 rounded-[7px] text-[14px] md:text-[14px]";
 
 // /mypage: 이름·팀·담당 기능(읽기 전용)과 비밀번호 설정. 비밀번호를 정하기 전이면 비밀번호 칸만 보인다.
-// 처음 정하면 3팀은 오피스로, 다른 팀은 메인 화면으로 간다. 비밀번호 입력값은 보내거나 화면을 떠나면 사라진다.
+// 처음 정하면 3팀은 라운지로, 다른 팀은 메인 화면으로 간다. 비밀번호 입력값은 보내거나 화면을 떠나면 사라진다.
 export function MypageView() {
   const router = useRouter();
   const profile = useMemberStore((state) => state.profile);

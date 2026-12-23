@@ -36,7 +36,7 @@ const MEMBER_ERRORS: Record<string, string> = {
   not_member: "명단에 등록된 사람만 들어올 수 있어요.",
 };
 
-// 이메일·비밀번호 로그인: 관리자는 관리자 페이지로, 3팀은 역할을 고르는 오피스로, 다른 팀은 메인 화면으로 간다.
+// 이메일·비밀번호 로그인: 관리자는 관리자 페이지로, 3팀은 역할을 고르는 라운지로, 다른 팀은 메인 화면으로 간다.
 // 처음이거나 비밀번호를 잊었어요: 메일로 번호를 받아 비밀번호를 정한다. (LoginCodeForm)
 // 구글 로그인: 관리자용으로 안내한다. 명단 밖 메일은 안내 문구와 함께 로그인 화면으로 돌아온다.
 // googleError·memberError: 주소에서 읽은 안내 코드 (app/login/page.tsx가 넘겨준다)
@@ -216,7 +216,7 @@ export function LoginForm({ googleError, memberError }: { googleError?: string; 
                   <span>관리자</span>
                 </div>
 
-                {/* 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 메일이면 /admin, 3팀은 역할을 고르는 오피스, 다른 팀은 메인 화면, 다른 메일은 로그인하지 않고 /login으로 돌려보낸다. */}
+                {/* 백엔드가 Supabase 구글 로그인 창으로 보내고, 관리자 메일이면 /admin, 3팀은 역할을 고르는 라운지, 다른 팀은 메인 화면, 다른 메일은 로그인하지 않고 /login으로 돌려보낸다. */}
                 <Button
                   className={`h-10 w-full gap-[9px] rounded-[7px] font-[550] ${outlineButtonClass}`}
                   nativeButton={false}

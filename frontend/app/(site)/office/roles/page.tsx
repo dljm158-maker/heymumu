@@ -1,11 +1,11 @@
 import { MemberGuard } from "@/components/member/member-guard";
-import { RoleOfficeView } from "@/components/office/role-office-view";
+import { LoungeRedirect } from "@/components/office/lounge-view";
 
-// 역할을 고르는 오피스. 사무실에 들어갈 수 있는 사람(관리자와 3팀)만 들어온다. (확인은 MemberGuard와 백엔드)
+// 역할을 고르던 옛 주소. 사무실에 들어갈 수 있는 사람(관리자와 3팀)은 라운지로, 나머지는 메인 화면으로 간다.
 export default function RoleOfficePage() {
   return (
     <MemberGuard space="office">
-      <RoleOfficeView />
+      <LoungeRedirect />
     </MemberGuard>
   );
 }

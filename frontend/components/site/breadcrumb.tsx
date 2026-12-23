@@ -20,7 +20,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/cctv/analysis": "그래프 크게 보기",
   "/feature": "피처 작업",
   "/admin": "관리자",
-  // 관리자 AI 오피스의 에이전트 상세 화면 (예: /admin/mail-manager → 메일 관리자)
+  // 관리자 라운지의 에이전트 상세 화면 (예: /admin/mail-manager → 메일 관리자)
   ...Object.fromEntries(AGENTS.map((agent) => [`/admin/${agent.id}`, agent.name])),
   "/admin/gamer": "게임 개발실",
 };

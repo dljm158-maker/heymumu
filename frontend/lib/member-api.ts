@@ -1,5 +1,5 @@
 import { apiUrl, hasErrorDetail } from "@/lib/api";
-import { ROLE_OFFICE_HREF } from "@/lib/office-roles";
+import { LOUNGE_HREF } from "@/lib/office-roles";
 
 // 백엔드 member_schema.py의 MemberProfile과 같은 키
 export type MemberProfile = {
@@ -67,10 +67,10 @@ export async function getMyProfile(): Promise<MemberProfile> {
   return body;
 }
 
-// 로그인하거나 비밀번호를 정한 뒤 갈 곳. 비밀번호 설정 전이면 설정 화면, 3팀은 역할을 고르는 오피스, 다른 팀은 메인 화면
+// 로그인하거나 비밀번호를 정한 뒤 갈 곳. 비밀번호 설정 전이면 설정 화면, 3팀은 역할을 고르는 라운지, 다른 팀은 메인 화면
 export function memberHomeHref(profile: MemberProfile): string {
   if (!profile.password_set) return "/mypage";
-  return profile.can_enter_office ? ROLE_OFFICE_HREF : "/";
+  return profile.can_enter_office ? LOUNGE_HREF : "/";
 }
 
 // 새 비밀번호 설정. 지금 로그인은 그대로 있고, 백엔드가 다른 기기에서만 로그아웃시킨다.
