@@ -223,10 +223,10 @@ function MailWorkspaceContent({ isAdmin }: { isAdmin: boolean }) {
     <main className="mx-auto min-h-screen w-full max-w-[1344px] px-8 pt-7 pb-10 text-[#333] dark:text-foreground max-[900px]:px-4">
       <Link
         className="inline-flex items-center gap-1.5 text-[15px] font-[650] text-[#586273] hover:text-inherit hover:underline dark:text-[#a3a7ba]"
-        href={isAdmin ? "/admin" : "/lounge"}
+        href={isAdmin ? "/admin" : "/office"}
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        {isAdmin ? "AI 오피스로 돌아가기" : "라운지로 돌아가기"}
+        {isAdmin ? "AI 오피스로 돌아가기" : "사무실로 돌아가기"}
       </Link>
 
       <header className="mt-5 flex flex-wrap items-center gap-4">

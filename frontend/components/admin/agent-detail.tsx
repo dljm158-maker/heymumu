@@ -11,8 +11,17 @@ const badgeClass =
   "inline-flex items-center gap-1.5 border border-[#d9a400] font-bold text-[#8a6a00] dark:border-[#ffd166] dark:text-[#ffd166]";
 
 // 아직 실제 기능이 없는 에이전트의 역할 화면 (AdminGuard 안에서 쓴다). 내용은 lib/agents.config.ts에서 가져온다.
+// backHref: 돌아갈 사무실 주소 (관리자 /admin, 3팀 /office)
 // children: 그 에이전트만의 관리 영역 (예: persona-workspace.tsx)
-export function AgentDetail({ agent, children }: { agent: AgentConfig; children?: ReactNode }) {
+export function AgentDetail({
+  agent,
+  backHref = "/admin",
+  children,
+}: {
+  agent: AgentConfig;
+  backHref?: string;
+  children?: ReactNode;
+}) {
   return (
     <main className="mx-auto min-h-screen max-w-[1100px] px-8 pt-7 pb-10 text-[#333] dark:text-foreground max-[900px]:px-4">
       <Link
@@ -20,7 +29,7 @@ export function AgentDetail({ agent, children }: { agent: AgentConfig; children?
           "inline-flex min-h-10 items-center gap-1.5 px-3.5 text-[15px] font-[650] hover:bg-[#eceef3] dark:hover:bg-[#2a2d40]",
           frameClass,
         )}
-        href="/admin"
+        href={backHref}
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         사무실로 돌아가기

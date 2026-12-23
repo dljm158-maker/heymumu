@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AGENTS } from "@/lib/agents.config";
@@ -37,13 +38,18 @@ export function useAgentStatuses() {
 }
 
 // 3D 아이소메트릭 사무실. 캐릭터(또는 이름표)를 누르면 그 에이전트의 역할 화면으로 간다.
+// basePath: 캐릭터 화면이 있는 주소. fallback: 3D를 쓸 수 없을 때 대신 보일 화면.
 // 말풍선은 마우스를 올리거나 키보드로 이름표를 고른 에이전트만 보인다.
 export function AgentOffice({
   statuses,
   onStatus,
+  basePath = "/admin",
+  fallback,
 }: {
   statuses: AgentStatuses;
   onStatus: (id: AgentId, status: AgentStatus) => void;
+  basePath?: string;
+  fallback?: ReactNode;
 }) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -79,7 +85,7 @@ export function AgentOffice({
           landmarks,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onStatus,
-          onSelect: (id) => router.push(`/admin/${id}`),
+          onSelect: (id) => router.push(`${basePath}/${id}`),
         });
         setPhase("ready");
       })
@@ -92,7 +98,9 @@ export function AgentOffice({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [onStatus, router]);
+  }, [basePath, onStatus, router]);
+
+  if (phase === "failed" && fallback) return fallback;
 
   return (
     <div
@@ -141,7 +149,7 @@ export function AgentOffice({
                 aria-label={`${agent.name}: ${status.activity}. 역할 화면으로 이동`}
                 className="invisible absolute top-0 left-0 flex items-center gap-1.5 rounded-md bg-white/95 px-2.5 py-1.5 text-[13px] leading-none font-bold whitespace-nowrap text-[#1b1d27] shadow-[0_1px_4px_rgba(0,0,0,0.25)] hover:bg-[#fff6dc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd166] max-[900px]:gap-1 max-[900px]:px-1.5 max-[900px]:py-1 max-[900px]:text-[10px]"
                 data-tag={agent.id}
-                href={`/admin/${agent.id}`}
+                href={`${basePath}/${agent.id}`}
                 onBlur={() => sceneRef.current?.setHovered(null)}
                 onFocus={() => sceneRef.current?.setHovered(agent.id)}
                 onPointerEnter={() => sceneRef.current?.setHovered(agent.id)}
@@ -149,7 +157,7 @@ export function AgentOffice({
               >
                 <span aria-hidden="true" className={cn("size-2 flex-none rounded-full", STATE_DOT_CLASS[status.state])} />
                 {agent.name}
-                {agent.status === "live" && (
+                {agent.status === "live" && basePath === "/admin" && (
                   <span aria-hidden="true" className="text-[#2f6fd6]">
                     ↗
                   </span>

@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from shared.auth.adapter.inbound.api.v1.router.google_auth_router import require_admin, require_member, require_member_setup
 from shared.auth.adapter.outbound.auth_adapter import LoginError
 from shared.auth.adapter.outbound.google_auth_adapter import GoogleAuthService
-from shared.auth.use_cases.interactors.auth_interactor import MemberSession
+from shared.auth.use_cases.interactors.auth_interactor import AuthAccessError, MemberSession
 from spokes.team.member.adapter.inbound.api.v1.schema.member_schema import (
     AddressBookDeleteResult,
     AddressBookEntry,
@@ -24,7 +24,7 @@ router = APIRouter()
 admin_router = APIRouter(dependencies=[Depends(require_admin)])
 
 
-def _fail(error: MemberRepositoryError) -> HTTPException:
+def _fail(error: MemberRepositoryError | AuthAccessError) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail=error.message, headers={"Cache-Control": "no-store"})
 
 
@@ -46,12 +46,12 @@ async def change_my_password(payload: PasswordChangeRequest, member: MemberSessi
     return response
 
 
-# 주소록 목록: 로그인한 명단 회원과 관리자만. (비밀번호 설정 전 회원과 명단 밖은 막힌다)
+# 주소록 목록: 사무실에 들어갈 수 있는 사람만. (다른 팀, 비밀번호 설정 전, 명단 밖은 403)
 @router.get("/address-book", response_model=AddressBookResult)
 async def get_address_book(member: MemberSession = Depends(require_member)) -> AddressBookResult:
     try:
         return await MemberInteractor().address_book(member)
-    except MemberRepositoryError as error:
+    except (MemberRepositoryError, AuthAccessError) as error:
         raise _fail(error) from error
 
 

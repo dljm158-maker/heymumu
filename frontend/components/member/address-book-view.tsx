@@ -25,7 +25,7 @@ type Editing = { mode: "add" } | { mode: "edit"; entry: AddressBookEntry } | nul
 const ALL_TEAMS = "all";
 const EMPTY_INPUT: AddressBookInput = { name: "", email: "", team: "", role: "" };
 
-// /address-book: 명단 회원 주소록. 모두 조회·검색·팀 필터·이메일 복사를 쓸 수 있고, 추가·수정·삭제는 관리자만 한다.
+// /address-book: 명단 회원 주소록. 사무실에 들어갈 수 있는 사람은 모두 조회·검색·팀 필터·이메일 복사를 쓸 수 있고, 추가·수정·삭제는 관리자만 한다.
 // 관리자가 이메일을 누르면 받는 사람이 채워진 메일 쓰기 화면으로 간다. (자동으로 보내지 않는다)
 export function AddressBookView() {
   const profile = useMemberStore((state) => state.profile);
@@ -93,8 +93,8 @@ export function AddressBookView() {
           메일 관리로
         </Link>
         {!profile.is_admin && (
-          <Link className="hover:text-inherit hover:underline" href="/lounge">
-            라운지로
+          <Link className="hover:text-inherit hover:underline" href="/office">
+            사무실로
           </Link>
         )}
       </div>

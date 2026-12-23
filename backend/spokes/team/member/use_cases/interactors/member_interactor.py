@@ -1,5 +1,5 @@
 from shared.auth.domain.entities.auth_entity import AuthEntity
-from shared.auth.use_cases.interactors.auth_interactor import AuthInteractor, MemberSession
+from shared.auth.use_cases.interactors.auth_interactor import AuthAccessError, AuthInteractor, MemberSession
 from spokes.team.member.adapter.inbound.api.v1.schema.member_schema import (
     AddressBookEntry,
     AddressBookInput,
@@ -17,7 +17,7 @@ from spokes.team.member.use_cases.ports.member_repository_port import MemberRepo
 
 
 class MemberInteractor:
-    """팀원 공간의 처리 순서: 내 정보, 비밀번호 설정, 주소록, 3팀 회의 공간."""
+    """팀원 공간의 처리 순서: 내 정보, 비밀번호 설정, 주소록."""
 
     def __init__(self, repository: MemberRepositoryPort | None = None):
         self._repository = repository or SupabaseMemberRepository()
@@ -29,7 +29,9 @@ class MemberInteractor:
             role=member.role,
             is_admin=member.is_admin,
             password_set=member.password_set,
-            can_enter_office=MemberEntity.can_enter_office(member.team, member.is_admin),
+            can_enter_office=MemberEntity.can_enter_office(member.team, member.is_admin, member.password_set),
+            # MemberSession은 관리자이거나 명단 확인을 통과한 회원에게만 만들어진다.
+            can_enter_lounge=MemberEntity.can_enter_lounge(not member.is_admin, member.is_admin, member.password_set),
         )
 
     async def change_password(self, member: MemberSession, password: str, password_confirm: str) -> None:
@@ -37,7 +39,9 @@ class MemberInteractor:
 
     # --- 주소록 ---
     async def address_book(self, member: MemberSession) -> AddressBookResult:
-        """명단 회원 목록. 설정값으로 뺀 메일은 백엔드에서 제외한다."""
+        """명단 회원 목록. 사무실에 들어갈 수 있는 사람만 본다. 설정값으로 뺀 메일은 백엔드에서 제외한다."""
+        if not MemberEntity.can_enter_office(member.team, member.is_admin, member.password_set):
+            raise AuthAccessError(403, "주소록을 볼 수 있는 권한이 없습니다.")
         excluded = address_book_excluded_emails()
         entries = [
             self._entry(row)

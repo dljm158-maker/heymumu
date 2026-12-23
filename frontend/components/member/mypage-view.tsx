@@ -65,13 +65,13 @@ export function MypageView() {
           <h1 className="text-[26px] font-[650] tracking-[-0.03em]">My Page</h1>
           {!profile.password_set && (
             <p className="mt-2 text-[14px] text-[#737373] dark:text-[#a3a7ba]">
-              처음 오셨네요. 사용할 비밀번호를 설정하면 라운지에 들어갈 수 있어요.
+              처음 오셨네요. 사용할 비밀번호를 설정하면 팀원 화면을 쓸 수 있어요.
             </p>
           )}
         </div>
         {profile.password_set && (
-          <Button nativeButton={false} render={<Link href="/lounge" />} variant="outline">
-            라운지로
+          <Button nativeButton={false} render={<Link href={profile.can_enter_office ? "/office" : "/lounge"} />} variant="outline">
+            {profile.can_enter_office ? "사무실로" : "라운지로"}
           </Button>
         )}
       </header>

@@ -7,7 +7,8 @@ export type MemberProfile = {
   role: string;
   is_admin: boolean;
   password_set: boolean;
-  can_enter_office: boolean;
+  can_enter_office: boolean; // 사무실, 주소록, 메일 관리 화면
+  can_enter_lounge: boolean; // 공용 라운지
 };
 
 // 화면에서 상태 코드로 길을 나누기 위해 함께 던진다. (401 로그인 화면, 403 명단 밖 등)
@@ -28,7 +29,7 @@ function isMemberProfile(value: unknown): value is MemberProfile {
   const fields = new Map<string, unknown>(Object.entries(value));
   return (
     ["name", "team", "role"].every((key) => typeof fields.get(key) === "string") &&
-    ["is_admin", "password_set", "can_enter_office"].every((key) => typeof fields.get(key) === "boolean")
+    ["is_admin", "password_set", "can_enter_office", "can_enter_lounge"].every((key) => typeof fields.get(key) === "boolean")
   );
 }
 

@@ -6,6 +6,7 @@ from main import app
 from shared.auth.adapter.inbound.api.v1.schema.auth_schema import GoogleUser
 from shared.auth.adapter.outbound.google_auth_adapter import GoogleAuthService, NotLoggedInError
 from shared.auth.adapter.outbound.repositories.auth_repository import AuthRepository, RosterMember
+from spokes.team.member.adapter.outbound.repositories.supabase_member_repository import SupabaseMemberRepository
 from spokes.team.member.domain.entities.member_entity import MemberEntity
 
 # 사무실·공용 라운지 입장 판단과 관리자 API 잠금 테스트. 가짜 계정만 쓰고, 실제 Supabase와 메일에는 닿지 않는다.
@@ -46,20 +47,33 @@ def log_in(monkeypatch, email):
     [("", True, True), ("3팀", False, True), (" 3팀 ", False, True), ("1팀", False, False), ("13팀", False, False), ("", False, False)],
 )
 def test_office_rule(team, is_admin, allowed):
-    assert MemberEntity.can_enter_office(team, is_admin) is allowed
+    assert MemberEntity.can_enter_office(team, is_admin, password_set=True) is allowed
+    assert MemberEntity.can_enter_office(team, is_admin, password_set=False) is False
+
+
+@pytest.mark.parametrize("in_roster,is_admin,allowed", [(False, True, True), (True, False, True), (False, False, False)])
+def test_lounge_rule(in_roster, is_admin, allowed):
+    assert MemberEntity.can_enter_lounge(in_roster, is_admin, password_set=True) is allowed
+    assert MemberEntity.can_enter_lounge(in_roster, is_admin, password_set=False) is False
 
 
 @pytest.mark.parametrize(
-    "email,can_enter_office,password_set",
-    [(ADMIN_EMAIL, True, True), ("team3@example.com", True, True), ("team1@example.com", False, True), (PASSWORD_UNSET, True, False)],
+    "email,can_enter_office,can_enter_lounge,password_set",
+    [
+        (ADMIN_EMAIL, True, True, True),
+        ("team3@example.com", True, True, True),
+        ("team1@example.com", False, True, True),
+        (PASSWORD_UNSET, False, False, False),
+    ],
 )
-def test_profile_tells_office_access(monkeypatch, email, can_enter_office, password_set):
+def test_profile_tells_access(monkeypatch, email, can_enter_office, can_enter_lounge, password_set):
     log_in(monkeypatch, email)
     response = client.get("/members/me")
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"name", "team", "role", "is_admin", "password_set", "can_enter_office"}
+    assert set(body) == {"name", "team", "role", "is_admin", "password_set", "can_enter_office", "can_enter_lounge"}
     assert body["can_enter_office"] is can_enter_office
+    assert body["can_enter_lounge"] is can_enter_lounge
     assert body["password_set"] is password_set
     assert body["is_admin"] is (email == ADMIN_EMAIL)
 
@@ -70,6 +84,27 @@ def test_profile_is_closed_to_others(monkeypatch, email, status_code):
     response = client.get("/members/me")
     assert response.status_code == status_code
     assert set(response.json()) == {"detail"}
+
+
+# 주소록은 사무실에 들어갈 수 있는 사람만 본다. 막힌 사람은 명단을 읽는 단계까지 가지 않는다.
+@pytest.mark.parametrize(
+    "email,status_code",
+    [(ADMIN_EMAIL, 200), ("team3@example.com", 200), ("team1@example.com", 403), (PASSWORD_UNSET, 403), (OUTSIDER, 403), (None, 401)],
+)
+def test_address_book_follows_office_rule(monkeypatch, email, status_code):
+    reads = []
+
+    async def list_entries(self):
+        reads.append(True)
+        return []
+
+    monkeypatch.setattr(SupabaseMemberRepository, "list_entries", list_entries)
+    log_in(monkeypatch, email)
+    response = client.get("/address-book")
+    assert response.status_code == status_code
+    assert reads == ([True] if status_code == 200 else [])
+    if status_code != 200:
+        assert set(response.json()) == {"detail"}
 
 
 # 사무실에 들어갈 수 있어도 관리자용 API는 열리지 않는다.
@@ -86,3 +121,9 @@ def test_admin_api_stays_admin_only(monkeypatch, email, status_code, method, pat
     response = client.request(method, path, json=None if method in ("GET", "DELETE") else {})
     assert response.status_code == status_code
     assert set(response.json()) == {"detail"}
+
+
+# 구글 로그인이 끝나면 관리자는 관리자 페이지로, 명단 회원은 사무실로 간다. (사무실에 못 들어가는 회원은 화면이 라운지로 보낸다)
+@pytest.mark.parametrize("is_admin,path", [(True, "/admin"), (False, "/office")])
+def test_google_login_destination(is_admin, path):
+    assert GoogleAuthService().login_result_url(None, is_admin).endswith(path)
