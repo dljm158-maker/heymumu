@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { LayoutGrid, UserRound } from "lucide-react";
+import { House, LayoutGrid, ShieldUser, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,10 @@ const SHORTCUTS = [
 
 const loginButtonClass =
   "h-[54px] min-w-[130px] rounded-lg px-6 text-[17px] font-[650] hover:bg-[#333] dark:hover:bg-white max-[480px]:h-[42px] max-[480px]:min-w-[100px]";
+
+// 런처와 관리자 페이지 아이콘이 함께 쓰는 둥근 버튼 모양
+const roundIconClass =
+  "grid size-[52px] flex-none place-items-center rounded-full border-2 border-line bg-white hover:bg-[#ececec] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#0b5cab] dark:bg-[#1e2030] dark:hover:bg-[#353850] max-[480px]:size-10";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -87,9 +91,18 @@ export function SiteHeader() {
         )}
       </div>
 
-      <div className="flex min-h-[60px] items-center justify-end gap-[22px] justify-self-end max-[480px]:min-h-0 max-[480px]:gap-3">
+      <div className="flex min-h-[60px] items-center justify-end gap-[22px] justify-self-end max-[480px]:min-h-0 max-[480px]:flex-wrap max-[480px]:gap-3">
         {/* 로그인했으면 이름과 로그아웃 버튼. 관리자 화면에서는 아래 Log-out 버튼만 보여 준다. */}
         {!isAdminPath(pathname) && <GoogleUserMenu onAdminChange={setIsAdmin} />}
+        {/* 관리자 화면에서 메인으로 돌아가는 버튼. 로그인은 그대로 유지된다. */}
+        {loggedIn && (
+          <Link
+            className="inline-flex h-[54px] flex-none items-center gap-2 rounded-lg border-2 border-line bg-white px-5 text-[17px] font-[650] hover:bg-[#ececec] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#0b5cab] dark:bg-[#1e2030] dark:hover:bg-[#353850] max-[480px]:h-[42px] max-[480px]:gap-1.5 max-[480px]:px-2.5 max-[480px]:text-[14px]"
+            href="/"
+          >
+            <House aria-hidden="true" className="size-5" />홈
+          </Link>
+        )}
         {/* 관리자 화면이 열려 있을 때만 Log-out 버튼을 보여 준다. 로그인은 런처에서 들어간다. */}
         {loggedIn && (
           <Button
@@ -99,11 +112,17 @@ export function SiteHeader() {
             {logoutFailed ? "다시 시도" : "Log-out"}
           </Button>
         )}
+        {/* 메인 화면의 관리자 페이지 아이콘. 관리자에게만 보인다. (3팀의 "사무실" 아이콘은 /office가 완성되면 켠다) */}
+        {pathname === "/" && isAdmin && (
+          <Link aria-label="관리자 페이지" className={roundIconClass} href="/admin" title="관리자 페이지">
+            <ShieldUser aria-hidden="true" className="size-6 max-[480px]:size-5" />
+          </Link>
+        )}
         <Popover onOpenChange={setLauncherOpen} open={launcherOpen}>
           <PopoverTrigger
             aria-label="런처 열기"
             className={cn(
-              "grid size-[52px] flex-none place-items-center rounded-full border-2 border-line bg-white hover:bg-[#ececec] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#0b5cab] dark:bg-[#1e2030] dark:hover:bg-[#353850] max-[480px]:size-10",
+              roundIconClass,
               launcherOpen && "bg-[#ececec] dark:bg-[#353850]",
             )}
             title="런처"
