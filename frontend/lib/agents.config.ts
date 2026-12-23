@@ -1,4 +1,5 @@
-// 관리자 화면 'AI 오피스'의 에이전트 설정. 이 배열이 오피스 캐릭터, 에이전트 목록, 상세 화면(/admin/{id})을 모두 만든다.
+// 관리자 화면의 에이전트 설정. 이 배열이 상세 화면(/admin/{id})을 모두 만든다.
+// AI 오피스와 목록에는 메일관리자만 나온다. 함께 나오는 역할 캐릭터 5명은 lib/office-roles.ts에 있다.
 // - 준비 중인 에이전트에 실제 기능을 붙일 때: status를 "live"로 바꾸고,
 //   app/(site)/admin/[agentId]/page.tsx의 WORKSPACES에 화면 컴포넌트를 등록한다.
 // - 사무실 안의 자리와 움직임은 components/admin/office/office-layout.ts의 STATIONS에서 정한다.

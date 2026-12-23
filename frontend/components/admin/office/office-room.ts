@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import type { AgentId } from "@/lib/agents.config";
 import {
   FURNITURE,
   PARTITIONS,
@@ -10,7 +9,7 @@ import {
   STATIONS,
   ZONES,
 } from "@/components/admin/office/office-layout";
-import type { Footprint, Point, ZoneId } from "@/components/admin/office/office-layout";
+import type { Footprint, OfficeActorId, Point, ZoneId } from "@/components/admin/office/office-layout";
 import {
   fabricTexture,
   floorTexture,
@@ -85,13 +84,7 @@ function at(item: THREE.Group, point: Point, heading: number): THREE.Group {
 
 type Materials = Record<"cream" | "wood" | "darkWood" | "black" | "metal" | "white", THREE.Material>;
 
-export type OfficeRoom = { root: THREE.Group; chairs: Map<AgentId, THREE.Group> };
-
-// 자리마다 책상 화면에 띄울 그림
-const DESK_SCREENS: Partial<Record<AgentId, ScreenKind[]>> = {
-  gamer: ["game", "game"],
-  "mail-manager": ["mail"],
-};
+export type OfficeRoom = { root: THREE.Group; chairs: Map<OfficeActorId, THREE.Group> };
 
 export function buildRoom(): OfficeRoom {
   const materials: Materials = {
@@ -105,11 +98,11 @@ export function buildRoom(): OfficeRoom {
   const root = group(buildShell(materials), buildPartitions(materials));
 
   // 앉아서 일하는 사람의 의자 (일어나면 뒤로 밀린다)
-  const chairs = new Map<AgentId, THREE.Group>();
-  for (const [id, station] of Object.entries(STATIONS) as [AgentId, (typeof STATIONS)[AgentId]][]) {
+  const chairs = new Map<OfficeActorId, THREE.Group>();
+  for (const [id, station] of Object.entries(STATIONS) as [OfficeActorId, (typeof STATIONS)[OfficeActorId]][]) {
     if (!station.sits) continue;
-    const color = id === "producer" ? "#8a2a2a" : ["judge", "film-photographer", "announcer"].includes(id) ? "#5b3a7a" : "#2b2e34";
-    const chair = at(buildChair(materials, color, id === "producer"), station.seat, station.heading);
+    const executive = id === "architect";
+    const chair = at(buildChair(materials, executive ? "#8a2a2a" : "#2b2e34", executive), station.seat, station.heading);
     chairs.set(id, chair);
     root.add(chair);
   }
@@ -122,15 +115,15 @@ export function buildRoom(): OfficeRoom {
     buildProducerOffice(materials),
     buildCafe(materials),
     buildGallery(materials),
-    put(buildWorkDesk(materials, DESK_SCREENS.gamer ?? [], false), FURNITURE.gamingDeskLeft),
-    put(buildWorkDesk(materials, ["game", "game"], false), FURNITURE.gamingDeskRight),
+    put(buildWorkDesk(materials, ["document", "chart"], false), FURNITURE.gamingDeskLeft),
+    put(buildWorkDesk(materials, ["chart", "document"], false), FURNITURE.gamingDeskRight),
     buildMeetingTable(materials),
     buildReception(materials),
     put(buildEasel(materials), FURNITURE.easel),
     put(buildWorkDesk(materials, ["design"], true), FURNITURE.designerDesk),
-    put(buildWorkDesk(materials, DESK_SCREENS["mail-manager"] ?? [], false), FURNITURE.mailDesk),
+    put(buildWorkDesk(materials, ["mail"], false), FURNITURE.mailDesk),
     buildMailRoom(materials),
-    buildTradeCorner(materials),
+    buildRecordsCorner(materials),
   );
   PLANTS.forEach(({ x, z, scale }) => root.add(buildPlant(x, z, scale)));
   return { root, chairs };
@@ -512,13 +505,8 @@ function buildMailRoom(materials: Materials): THREE.Group {
   return room;
 }
 
-function buildTradeCorner({ white, metal, black }: Materials): THREE.Group {
-  const cork = standard("#b98a55", 0.95);
-  const board = group(box(1.6, 1, 0.05, standard("#7a4426", 0.6), 0, 1.05, 0), box(1.5, 0.9, 0.02, cork, 0, 1.1, 0.03));
-  const notes = ["#ffd166", "#f2a3b8", "#7fa8f0", "#5ec9a4", "#f6f4ef", "#ffd166"];
-  notes.forEach((color, index) => {
-    board.add(box(0.26, 0.2, 0.01, standard(color, 0.9), -0.55 + (index % 3) * 0.55, index < 3 ? 1.65 : 1.3, 0.045, false));
-  });
+// 복사기와 서류함
+function buildRecordsCorner({ white, metal, black }: Materials): THREE.Group {
   const copier = group(
     box(0.8, 0.85, 0.7, standard("#e6e8eb", 0.5), 0, 0, 0),
     box(0.8, 0.2, 0.55, standard("#d0d4d9", 0.5), 0, 0.85, -0.07),
@@ -532,7 +520,7 @@ function buildTradeCorner({ white, metal, black }: Materials): THREE.Group {
   }
   const binders = ["#3f86c6", "#3f7d67", "#d9a441", "#35588f"];
   binders.forEach((color, index) => cabinets.add(box(0.08, 0.3, 0.26, standard(color, 0.7), -0.45 + index * 0.1, 1.2, 0)));
-  return group(put(board, FURNITURE.tradeBoard), put(copier, FURNITURE.copier), put(cabinets, FURNITURE.cabinets));
+  return group(put(copier, FURNITURE.copier), put(cabinets, FURNITURE.cabinets));
 }
 
 function buildPlant(x: number, z: number, scale: number): THREE.Group {

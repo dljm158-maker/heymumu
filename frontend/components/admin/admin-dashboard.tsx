@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils";
 import { useAdminLogout } from "@/lib/use-admin-logout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AgentOffice, useAgentStatuses } from "@/components/admin/agent-office";
+import { AgentOffice } from "@/components/admin/agent-office";
 import { AgentList } from "@/components/admin/agent-list";
+import { useRoleOffice } from "@/components/office/role-office";
 import {
   Table,
   TableBody,
@@ -33,8 +34,8 @@ const cellClass =
 
 export function AdminDashboard() {
   const { logOut, failed: logoutFailed } = useAdminLogout();
-  // 오피스와 에이전트 목록이 같은 움직임(화면 연출)을 보여 준다.
-  const { statuses, updateStatus } = useAgentStatuses();
+  // 오피스와 목록이 같은 움직임(화면 연출)과 같은 선택을 보여 준다.
+  const { statuses, updateStatus, selected, setSelected } = useRoleOffice();
 
   return (
     <main className="min-h-screen px-8 pt-7 pb-4 text-[#333] dark:text-foreground max-[900px]:px-4 max-[900px]:pt-5 max-[900px]:pb-3">
@@ -97,10 +98,10 @@ export function AdminDashboard() {
                 AI Office
               </h3>
               <p className="text-[13px] text-[#6b7280] dark:text-[#a3a7ba]">
-                화면 연출 · 캐릭터를 누르면 상세 화면으로 이동합니다
+                화면 연출 · 역할 캐릭터를 누르고 “사무실로 이동”을 눌러 주세요
               </p>
             </div>
-            <AgentOffice onStatus={updateStatus} statuses={statuses} />
+            <AgentOffice onSelect={setSelected} onStatus={updateStatus} selected={selected} statuses={statuses} />
           </section>
 
           <div className="grid grid-cols-2 items-start gap-8 max-[900px]:grid-cols-1">
@@ -111,7 +112,7 @@ export function AdminDashboard() {
               >
                 AI Agent Status
               </h3>
-              <AgentList frameClass={frameClass} statuses={statuses} />
+              <AgentList frameClass={frameClass} onSelect={setSelected} selected={selected} statuses={statuses} />
               <p className="mt-5 leading-normal text-[#6b7280] dark:text-[#a3a7ba]">
                 상태는 화면 연출이며, 실제 메일·콘텐츠 작업과는 아직 연결되지 않았습니다.
               </p>

@@ -1,4 +1,8 @@
-import type { AgentId, RestKind } from "@/lib/agents.config";
+import type { RestKind } from "@/lib/agents.config";
+import type { OfficeRoleId } from "@/lib/office-roles";
+
+// 오피스에 나오는 사람: 역할 캐릭터 5명과 메일관리자
+export type OfficeActorId = OfficeRoleId | "mail-manager";
 
 // 사무실 평면도(단위: m). x는 오른쪽, z는 앞쪽이 +다. 카메라가 (+x, +z) 모서리 위에서 내려다보므로
 // 화면에서는 마름모로 보인다: (-7,-7) 위, (7,-7) 오른쪽, (-7,7) 왼쪽, (7,7) 아래.
@@ -68,7 +72,6 @@ export const FURNITURE = {
   mailShelfLeft: { x: 4.6, z: -6.78, w: 1.4, d: 0.42, turn: 0 },
   mailShelfRight: { x: 6.2, z: -6.78, w: 1.4, d: 0.42, turn: 0 },
   mailbox: { x: 6.5, z: -5.6, w: 0.5, d: 0.5, turn: 0 },
-  tradeBoard: { x: -0.8, z: -6.95, w: 1.6, d: 0.1, turn: 0 },
   copier: { x: 2.4, z: -6.55, w: 0.8, d: 0.7, turn: 0 },
   cabinets: { x: 1.2, z: -6.7, w: 1.2, d: 0.5, turn: 0 },
 } satisfies Record<string, Footprint>;
@@ -99,37 +102,22 @@ function tableSeat(angle: number): Point {
   return { x: TABLE_CHAIR_RADIUS * Math.sin(angle), z: TABLE_CHAIR_RADIUS * Math.cos(angle) };
 }
 
-// 원탁에서 일어나면 의자 사이(30도 옆)로 빠져나간다.
-function tableStand(angle: number): Point {
-  const side = angle + Math.PI / 6;
-  return { x: 2 * Math.sin(side), z: 2 * Math.cos(side) };
-}
-
-// 에이전트의 일하는 자리. sits가 true면 의자에 앉고, false면 그 자리에 서서 일한다.
+// 오피스에 나오는 사람의 일하는 자리. sits가 true면 의자에 앉고, false면 그 자리에 서서 일한다.
 // seat에서 일하고, stand에서 일어나 걷기 시작한다. 길은 stand에서 hub로 이어진다.
 export type Station = { seat: Point; stand: Point; heading: number; sits: boolean; hub: WaypointId };
 
-const TABLE = TABLE_CHAIR_ANGLES;
-
-export const STATIONS: Record<AgentId, Station> = {
-  producer: { seat: { x: -5.46, z: -5.46 }, stand: { x: -6.2, z: -4.72 }, heading: Math.PI / 4, sits: true, hub: "producer-side" },
-  barista: { seat: { x: -5.95, z: -1.3 }, stand: { x: -5.3, z: -1.1 }, heading: Math.PI / 2, sits: false, hub: "cafe-in" },
-  "hobby-photographer": { seat: { x: -2.9, z: -2 }, stand: { x: -2.5, z: -1.7 }, heading: 0.97, sits: false, hub: "ring-9" },
-  docent: { seat: { x: -6.15, z: 4.6 }, stand: { x: -5.4, z: 3.7 }, heading: Math.PI / 2, sits: false, hub: "gallery-in" },
-  "info-instructor": { seat: { x: -3.5, z: 5.5 }, stand: { x: -3.5, z: 4.4 }, heading: 0, sits: false, hub: "gallery-in" },
-  judge: { seat: tableSeat(TABLE[0]), stand: tableStand(TABLE[0]), heading: TABLE[0] + Math.PI, sits: true, hub: "ring-1" },
-  "film-photographer": { seat: tableSeat(TABLE[1]), stand: tableStand(TABLE[1]), heading: TABLE[1] + Math.PI, sits: true, hub: "ring-3" },
-  announcer: { seat: tableSeat(TABLE[3]), stand: tableStand(TABLE[3]), heading: TABLE[3] + Math.PI, sits: true, hub: "ring-7" },
-  gamer: { seat: { x: -1.9, z: 4.95 }, stand: { x: -2.3, z: 4.3 }, heading: 0, sits: true, hub: "gaming-hub" },
-  headhunter: { seat: { x: 3.44, z: 3.44 }, stand: { x: 2.95, z: 2.95 }, heading: Math.PI / 4, sits: false, hub: "reception-hub" },
-  "trade-broker": { seat: { x: -0.8, z: -5.9 }, stand: { x: -0.4, z: -4.5 }, heading: 0, sits: false, hub: "trade-hub" },
+export const STATIONS: Record<OfficeActorId, Station> = {
+  architect: { seat: { x: -5.46, z: -5.46 }, stand: { x: -6.2, z: -4.72 }, heading: Math.PI / 4, sits: true, hub: "producer-side" },
+  "developer-1": { seat: { x: -1.9, z: 4.95 }, stand: { x: -2.3, z: 4.3 }, heading: 0, sits: true, hub: "gaming-hub" },
+  "developer-2": { seat: { x: 3.44, z: 3.44 }, stand: { x: 2.95, z: 2.95 }, heading: Math.PI / 4, sits: false, hub: "reception-hub" },
+  publisher: { seat: { x: 4.75, z: 0.85 }, stand: { x: 4.1, z: 0.5 }, heading: Math.PI / 2, sits: false, hub: "designer-hub" },
+  dba: { seat: { x: 0.2, z: -5.9 }, stand: { x: 0.2, z: -4.5 }, heading: 0, sits: false, hub: "trade-hub" },
   "mail-manager": { seat: { x: 4.9, z: -5.05 }, stand: { x: 3.8, z: -5.3 }, heading: 0, sits: true, hub: "mail-in" },
-  designer: { seat: { x: 4.75, z: 0.85 }, stand: { x: 4.1, z: 0.5 }, heading: Math.PI / 2, sits: false, hub: "designer-hub" },
 };
 
-// 아무도 쓰지 않는 장식용 의자 (원탁의 빈자리, 게임룸 옆자리, 디자이너 책상)
+// 아무도 쓰지 않는 장식용 의자 (원탁, 디벨로퍼 1 옆자리, 퍼블리셔 책상)
 export const SPARE_CHAIRS: { seat: Point; heading: number }[] = [
-  ...[TABLE[2], TABLE[4], TABLE[5]].map((angle) => ({ seat: tableSeat(angle), heading: angle + Math.PI })),
+  ...TABLE_CHAIR_ANGLES.map((angle) => ({ seat: tableSeat(angle), heading: angle + Math.PI })),
   { seat: { x: -0.2, z: 4.95 }, heading: 0 },
   { seat: { x: 5.65, z: -1.3 }, heading: Math.PI / 2 },
 ];
@@ -149,10 +137,10 @@ export const REST_SPOTS: Record<RestSpotId, RestSpot> = {
 
 export const REST_SPOT_IDS = Object.keys(REST_SPOTS) as RestSpotId[];
 
-// 이름만 붙는 물건 (에이전트가 아니다)
-export type LandmarkId = "trade-board" | "mailbox";
+// 이름표가 붙는 물건 (사람이 아니다)
+export type LandmarkId = "lounge" | "mailbox";
 export const LANDMARKS: Record<LandmarkId, { label: string; x: number; y: number; z: number }> = {
-  "trade-board": { label: "중고거래 게시판", x: -0.8, y: 2.25, z: -6.9 },
+  lounge: { label: "공용 라운지", x: 0, y: 1.1, z: 0 }, // 가운데 테이블. 누르면 /lounge로 간다.
   mailbox: { label: "우체통", x: 6.5, y: 1.25, z: -5.6 },
 };
 
@@ -181,8 +169,8 @@ export type WaypointId =
   | "mail-hub"
   | "mail-in"
   | "trade-hub"
-  | `seat:${AgentId}`
-  | `stand:${AgentId}`
+  | `seat:${OfficeActorId}`
+  | `stand:${OfficeActorId}`
   | RestSpotId;
 
 // ring-k는 원탁 가운데에서 (-45 + 30k)도 방향에 있다.
@@ -241,7 +229,7 @@ const LINKS: [WaypointId, WaypointId][] = [
   ["ring-7", "trade-hub"],
 ];
 
-for (const [id, station] of Object.entries(STATIONS) as [AgentId, Station][]) {
+for (const [id, station] of Object.entries(STATIONS) as [OfficeActorId, Station][]) {
   WAYPOINTS.set(`seat:${id}`, station.seat);
   WAYPOINTS.set(`stand:${id}`, station.stand);
   LINKS.push([`seat:${id}`, `stand:${id}`], [`stand:${id}`, station.hub]);

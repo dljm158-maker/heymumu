@@ -1,27 +1,29 @@
 import * as THREE from "three";
-import { AGENTS } from "@/lib/agents.config";
-import type { AgentId } from "@/lib/agents.config";
 import { AgentMachine, updateConversations } from "@/components/admin/office/agent-machine";
-import type { AgentStatus } from "@/components/admin/office/agent-machine";
+import type { AgentStatus, OfficeActor } from "@/components/admin/office/agent-machine";
 import { OfficeCharacter } from "@/components/admin/office/office-character";
-import { distance, LANDMARKS, ROOM, STATIONS } from "@/components/admin/office/office-layout";
-import type { LandmarkId } from "@/components/admin/office/office-layout";
+import { distance, FURNITURE, LANDMARKS, ROOM, STATIONS } from "@/components/admin/office/office-layout";
+import type { LandmarkId, OfficeActorId } from "@/components/admin/office/office-layout";
 import { buildRoom } from "@/components/admin/office/office-room";
 
-export type AgentLabels = { bubble: HTMLElement; tag: HTMLElement };
+// action: 그 사람을 골랐을 때 머리 위에 뜨는 버튼 (없는 사람도 있다)
+export type AgentLabels = { bubble: HTMLElement; tag: HTMLElement; action: HTMLElement | null };
 
 export type OfficeSceneOptions = {
   container: HTMLElement;
   canvas: HTMLCanvasElement;
-  labels: Map<AgentId, AgentLabels>;
+  actors: OfficeActor[];
+  labels: Map<OfficeActorId, AgentLabels>;
   landmarks: Map<LandmarkId, HTMLElement>;
   reducedMotion: boolean;
-  onStatus: (id: AgentId, status: AgentStatus) => void;
-  onSelect: (id: AgentId) => void;
+  onStatus: (id: OfficeActorId, status: AgentStatus) => void;
+  onSelect: (id: OfficeActorId | null) => void; // 빈 곳을 누르면 null
+  onTable: () => void; // 가운데 테이블을 누름
 };
 
 export type OfficeScene = {
-  setHovered: (id: AgentId | null) => void;
+  setHovered: (id: OfficeActorId | null) => void;
+  setSelected: (id: OfficeActorId | null) => void;
   dispose: () => void;
 };
 
@@ -52,7 +54,7 @@ function overlaps(a: LabelBox, b: LabelBox): boolean {
 
 // 3D 사무실을 만들고 매 프레임 움직인다. WebGL을 쓸 수 없으면 오류를 던진다.
 export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
-  const { container, canvas, labels, landmarks, reducedMotion, onStatus, onSelect } = options;
+  const { container, canvas, labels, landmarks, reducedMotion, onStatus, onSelect, onTable } = options;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -71,8 +73,16 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
   const room = buildRoom();
   scene.add(room.root);
 
+  // 가운데 테이블을 누르기 쉽게 꽃병까지 감싸는 보이지 않는 클릭 영역
+  const tableArea = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.95, 0.95, 1.05, 24),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }),
+  );
+  tableArea.position.set(FURNITURE.meetingTable.x, 0.52, FURNITURE.meetingTable.z);
+  scene.add(tableArea);
+
   const actors: Actor[] = [];
-  AGENTS.forEach((agent, index) => {
+  options.actors.forEach((agent, index) => {
     const agentLabels = labels.get(agent.id);
     if (!agentLabels) return;
     const character = new OfficeCharacter(agent.look);
@@ -81,7 +91,8 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
   });
   const machines = actors.map((actor) => actor.machine);
 
-  let hovered: AgentId | null = null;
+  let hovered: OfficeActorId | null = null;
+  let selected: OfficeActorId | null = null;
   let width = 0;
   let height = 0;
   let time = 0;
@@ -109,7 +120,7 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
     }
     actors.forEach((actor) => {
       const { machine, character } = actor;
-      character.update(machine, time, delta, hovered === machine.id);
+      character.update(machine, time, delta, hovered === machine.id || selected === machine.id);
       moveChair(machine, delta);
       const status = `${machine.state}|${machine.activity}`;
       if (status !== actor.status) {
@@ -141,14 +152,27 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
     return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height };
   }
 
-  // 이름표는 발밑에 늘 보이고, 말풍선은 마우스를 올린 에이전트만 머리 위에 보인다.
+  // 이름표는 발밑에 늘 보이고, 말풍선은 마우스를 올린 사람만 머리 위에 보인다.
+  // 고른 사람의 머리 위 버튼은 자리를 먼저 잡고, 나머지 이름표가 비켜 간다.
   // 겹치면 뒤에 있는 것을 위로 민다. 화면에서 앞쪽은 x + z가 큰 쪽이다.
   function placeLabels(delta: number): void {
     const placed: LabelBox[] = [];
+    actors.forEach(({ machine, character, labels: { action } }) => {
+      if (!action) return;
+      if (selected !== machine.id) {
+        action.style.visibility = "hidden";
+        return;
+      }
+      const head = toScreen(machine.position.x, character.headTop, machine.position.z);
+      const box = clampBox(action, head.x, head.y - action.offsetHeight - 10);
+      placed.push(box);
+      action.style.transform = `translate(${box.left.toFixed(1)}px, ${box.top.toFixed(1)}px)`;
+      action.style.visibility = "visible";
+    });
     for (const [id, element] of landmarks) {
       const { x, y, z } = LANDMARKS[id];
       const spot = toScreen(x, y, z);
-      const box = clampBox(element, spot.x, spot.y - element.offsetHeight);
+      const box = avoid(clampBox(element, spot.x, spot.y - element.offsetHeight), placed);
       placed.push(box);
       element.style.transform = `translate(${box.left.toFixed(1)}px, ${box.top.toFixed(1)}px)`;
       element.style.visibility = "visible";
@@ -161,7 +185,7 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
         const { x, z } = machine.position;
         const head = toScreen(x, character.headTop, z);
         const feet = toScreen(x, 0, z);
-        const showBubble = hovered === machine.id;
+        const showBubble = hovered === machine.id && selected !== machine.id;
         const wanted = [
           { element: tag, centerX: feet.x, top: feet.y + 4, shown: true },
           { element: bubble, centerX: head.x, top: head.y - bubble.offsetHeight - 6, shown: showBubble },
@@ -172,20 +196,26 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
             actor.labelTops[index] = undefined;
             return;
           }
-          const box = clampBox(element, centerX, top);
-          for (let tries = 0; tries < placed.length; tries += 1) {
-            const hit = placed.find((other) => overlaps(box, other));
-            if (!hit) break;
-            box.top = hit.top - box.height - LABEL_GAP - 0.5;
-          }
-          placed.push(box);
+          const box = avoid(clampBox(element, centerX, top), placed);
           const before = actor.labelTops[index];
-          const shownTop = before === undefined || delta === 0 ? box.top : THREE.MathUtils.damp(before, box.top, 14, delta);
+          let shownTop = before === undefined || delta === 0 ? box.top : THREE.MathUtils.damp(before, box.top, 14, delta);
+          // 부드럽게 옮기는 도중에 다른 이름표와 겹치면 바로 비켜 선다.
+          if (placed.some((other) => overlaps({ ...box, top: shownTop }, other))) shownTop = box.top;
+          placed.push({ ...box, top: shownTop });
           actor.labelTops[index] = shownTop;
           element.style.transform = `translate(${box.left.toFixed(1)}px, ${shownTop.toFixed(1)}px)`;
           element.style.visibility = "visible";
         });
       });
+  }
+
+  function avoid(box: LabelBox, placed: LabelBox[]): LabelBox {
+    for (let tries = 0; tries < placed.length; tries += 1) {
+      const hit = placed.find((other) => overlaps(box, other));
+      if (!hit) break;
+      box.top = hit.top - box.height - LABEL_GAP - 0.5;
+    }
+    return box;
   }
 
   function clampBox(element: HTMLElement, centerX: number, top: number): LabelBox {
@@ -196,29 +226,42 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
   }
 
   const raycaster = new THREE.Raycaster();
-  function agentAt(event: MouseEvent): AgentId | null {
+  function targetAt(event: MouseEvent): OfficeActorId | "table" | null {
     const bounds = canvas.getBoundingClientRect();
     const pointer = new THREE.Vector2(
       ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
       1 - ((event.clientY - bounds.top) / bounds.height) * 2,
     );
     raycaster.setFromCamera(pointer, camera);
-    const [hit] = raycaster.intersectObjects(actors.map((actor) => actor.character.hitArea));
+    const [hit] = raycaster.intersectObjects([tableArea, ...actors.map((actor) => actor.character.hitArea)]);
+    if (hit?.object === tableArea) return "table";
     return actors.find((actor) => actor.character.hitArea === hit?.object)?.machine.id ?? null;
   }
 
-  function setHovered(id: AgentId | null): void {
+  function setHovered(id: OfficeActorId | null): void {
     if (hovered === id) return;
     hovered = id;
-    canvas.style.cursor = id ? "pointer" : "default";
     if (reducedMotion) draw(0);
   }
 
-  const handleMove = (event: PointerEvent) => setHovered(agentAt(event));
+  function setSelected(id: OfficeActorId | null): void {
+    selected = id;
+    machines.forEach((machine) => {
+      machine.held = machine.id === id;
+    });
+    if (reducedMotion) draw(0);
+  }
+
+  const handleMove = (event: PointerEvent) => {
+    const target = targetAt(event);
+    canvas.style.cursor = target ? "pointer" : "default";
+    setHovered(target === "table" ? null : target);
+  };
   const handleLeave = () => setHovered(null);
   const handleClick = (event: MouseEvent) => {
-    const id = agentAt(event);
-    if (id) onSelect(id);
+    const target = targetAt(event);
+    if (target === "table") onTable();
+    else onSelect(target);
   };
   canvas.addEventListener("pointermove", handleMove);
   canvas.addEventListener("pointerleave", handleLeave);
@@ -247,6 +290,7 @@ export function createOfficeScene(options: OfficeSceneOptions): OfficeScene {
 
   return {
     setHovered,
+    setSelected,
     dispose: () => {
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();

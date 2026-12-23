@@ -1,4 +1,5 @@
 import { apiUrl, hasErrorDetail } from "@/lib/api";
+import { clearOfficeRole } from "@/lib/stores/office-role-store";
 
 // 백엔드 member_schema.py의 MemberProfile과 같은 키
 export type MemberProfile = {
@@ -72,6 +73,7 @@ export async function changeMyPassword(password: string, passwordConfirm: string
     method: "POST",
     body: JSON.stringify({ password, password_confirm: passwordConfirm }),
   });
+  clearOfficeRole();
 }
 
 // 처음 오셨나요? / 비밀번호를 잊었어요. 명단에 있든 없든 응답은 같다.

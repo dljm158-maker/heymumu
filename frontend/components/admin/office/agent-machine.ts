@@ -1,9 +1,17 @@
-import type { AgentConfig, AgentId } from "@/lib/agents.config";
+import type { AgentLook, RestKind } from "@/lib/agents.config";
 import { distance, findPath, REST_SPOT_IDS, REST_SPOTS, STATIONS, waypoint } from "@/components/admin/office/office-layout";
-import type { PathStep, Point, RestSpotId, Station, WaypointId } from "@/components/admin/office/office-layout";
+import type { OfficeActorId, PathStep, Point, RestSpotId, Station, WaypointId } from "@/components/admin/office/office-layout";
 
 export type AgentState = "SITTING_WORKING" | "STANDING_IDLE" | "WALKING" | "RESTING";
 export type AgentStatus = { state: AgentState; activity: string };
+// 오피스에 세울 사람 한 명의 정보
+export type OfficeActor = {
+  id: OfficeActorId;
+  name: string;
+  look: AgentLook;
+  workLines: string[];
+  restLines: Record<RestKind, string>;
+};
 
 const STATE_MIN_SECONDS = 6;
 const STATE_MAX_SECONDS = 15;
@@ -35,7 +43,8 @@ function angleBetween(from: number, to: number): number {
 // 에이전트 한 명의 상태 머신. 화면과 상관없이 위치·방향·상태만 계산한다.
 //   SITTING_WORKING ↔ STANDING_IDLE ↔ WALKING ↔ RESTING
 export class AgentMachine {
-  readonly agent: AgentConfig;
+  readonly agent: OfficeActor;
+  held = false; // true면 그 자리에 멈춰 있는다 (머리 위에 버튼이 떠 있는 동안)
   state: AgentState = "SITTING_WORKING";
   activity: string;
   position: Point;
@@ -54,7 +63,7 @@ export class AgentMachine {
   private secondsLeft: number;
   private waited = 0;
 
-  constructor(agent: AgentConfig, priority: number) {
+  constructor(agent: OfficeActor, priority: number) {
     this.agent = agent;
     this.priority = priority;
     this.station = STATIONS[agent.id];
@@ -68,7 +77,7 @@ export class AgentMachine {
     this.secondsLeft = stateSeconds();
   }
 
-  get id(): AgentId {
+  get id(): OfficeActorId {
     return this.agent.id;
   }
 
@@ -77,6 +86,10 @@ export class AgentMachine {
   }
 
   update(delta: number, others: AgentMachine[]): void {
+    if (this.held) {
+      this.walkSpeed = 0;
+      return;
+    }
     this.stateTime += delta;
     if (this.state === "WALKING") {
       this.walk(delta, others);
