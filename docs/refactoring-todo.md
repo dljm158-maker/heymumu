@@ -77,11 +77,12 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - [x] 3단계 팀원 로그인과 My Page: `64c7102` (명단에만 1회용 인증 메일, `/auth/confirm`, `/mypage` 비밀번호 설정, 공개 회원가입 닫음, 가짜 데이터 테스트 34건 통과)
 - [x] 4단계 메일 관리 화면 `/mail`: `8071554` (팀원은 메일 API를 부르지 않음, 새 메일 잠금, 개수 숨김, [주소록] 버튼, 관리자 `?to=` 채우기)
 - [x] 5단계 주소록: 백엔드 끝(`GET /address-book`, 관리자 전용 POST·PATCH·DELETE, `ADDRESS_BOOK_EXCLUDED_EMAILS`로 제외, CORS에 PATCH·DELETE 추가, 가짜 데이터 테스트 31건 통과). 화면 `/address-book`: 검색·팀 필터·복사·관리자 메일 링크·삭제 확인창. 코드는 wip 커밋 `9b0590f`에 있고, 2026-12-23에 타입·린트·빌드·기존 테스트와 사용자 화면 확인까지 마침
+- [x] 피처 작업 관리자 전용 잠금(승인 7번, 2026-12-23): `/feature/upload`·`/feature/rows`에 `require_admin`(비로그인 401, 팀원 403), `/feature` 화면은 비로그인 → `/login`, 팀원 → `/mypage`, 런처의 "피처 작업" 아이콘은 관리자에게만. 테스트 `backend/spokes/Launcher/feature/tests/test_feature_access.py` 8건
 
 ### 남은 단계
 - [ ] 6단계 라운지 `/lounge`: 오피스와 같은 3D 스타일(소파·낮은 테이블·커피바·식물·큰 창·따뜻한 조명·게시판 "○○님, 환영합니다"/팀/담당), 버튼(메일 관리·주소록·My Page·로그아웃), 3팀·관리자에게만 "3팀 회의 공간" 문, 3D가 안 되면 2D 대체 화면
 - [ ] 7단계 3팀 회의 공간 `/office`: 3D 오피스 재사용 + 회의 테이블·의자 5개·화이트보드, 3팀·관리자만(`GET /spaces/office` 403), 관리자 메뉴·메일 정보 없음, 라운지로 돌아가기. 관리자 기존 대시보드는 그대로
-- [ ] `/feature/upload`, `/feature/rows` 관리자 전용으로 잠그기 (승인 7번)
+- [ ] 라운지 `/lounge`가 완성되면 `/feature`에 들어온 팀원을 보내는 곳을 `/mypage`에서 `/lounge`로 바꾸기 (`frontend/app/(site)/feature/page.tsx`의 `memberHref`)
 - [ ] 브레드크럼 `PAGE_LABELS`에 `/mypage`, `/lounge`, `/office`, `/address-book`, `/mail` 추가
 - [ ] 마지막 확인: 관리자/3팀/다른 팀/명단 밖/비로그인/비밀번호 설정 전 × 모든 화면·API 표, 팀원 응답에 메일 제목·내용·개수가 없는지 네트워크까지 확인, 관리자 로그인·메일 회귀 확인, "되는 것 / 안 되는 것 / 내가 할 일"로 보고
 
@@ -90,6 +91,7 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - [ ] 사무실 3D 재디자인(13명, 이미지 #28 배치, `frontend/components/admin/office/*`, `agents.config.ts` 등)은 검사 통과했지만 따로 정식 커밋하지 않고 이번 wip 커밋에 함께 들어감
 - [ ] Vercel에 `ADMIN_EMAIL`이 없으면 배포 후 관리자 로그인이 막힘(503/관리자 아님). 로컬 `backend/.env`에는 2026-12-23에 넣음
 - [x] 주소록 502(42501): Supabase `users` 표에 `service_role` 권한이 없던 것이 원인. 2026-12-23 사용자 승인 후 부여. 실행한 SQL과 취소 방법은 `docs/supabase-setup.sql`
+- [ ] 로그인·메일·주소록 테스트가 저장소에 없음(3·5단계의 "가짜 데이터 테스트"는 커밋되지 않았음). 2026-12-23에 임시 점검 20건은 통과. 저장소에 정식으로 넣을지 결정 필요
 - [ ] 1~4단계 커밋과 이 wip 커밋은 아직 푸시하지 않음(푸시하면 바로 배포됨)
 
 ### 사용자가 할 일 (설정, Claude는 손대지 않음)
@@ -98,5 +100,4 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - 참고: 공개 가입을 끄면 팀원은 "처음 오셨나요?"로 계정이 생긴 뒤에야 구글 로그인도 됨
 
 ### 다음 할 일
-1. `/feature/upload`, `/feature/rows` 관리자 전용 잠금
-2. 6단계 라운지부터 이어서 진행
+1. 6단계 라운지부터 이어서 진행

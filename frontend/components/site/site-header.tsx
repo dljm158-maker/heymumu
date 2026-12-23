@@ -15,12 +15,12 @@ import { ThemeToggle } from "@/components/site/theme-toggle";
 import { isAdminPath, useAdminStore } from "@/lib/stores/admin-store";
 import { useAdminLogout } from "@/lib/use-admin-logout";
 
-// 런처 안의 바로가기 아이콘. 새 아이콘은 이 목록 끝에 추가한다.
+// 런처 안의 바로가기 아이콘. 새 아이콘은 이 목록 끝에 추가한다. adminOnly는 관리자에게만 보인다.
 const SHORTCUTS = [
-  { href: "/login", label: "로그인", image: null, width: 0, height: 0 },
-  { href: "/feature", label: "피처 작업", image: "/titanic.png", width: 256, height: 197 },
-  { href: "/saju", label: "사주", image: "/saju.svg", width: 144, height: 144 },
-  { href: "/cctv", label: "CCTV", image: "/cctv.svg", width: 144, height: 144 },
+  { href: "/login", label: "로그인", image: null, width: 0, height: 0, adminOnly: false },
+  { href: "/feature", label: "피처 작업", image: "/titanic.png", width: 256, height: 197, adminOnly: true },
+  { href: "/saju", label: "사주", image: "/saju.svg", width: 144, height: 144, adminOnly: false },
+  { href: "/cctv", label: "CCTV", image: "/cctv.svg", width: 144, height: 144, adminOnly: false },
 ];
 
 const loginButtonClass =
@@ -32,6 +32,8 @@ export function SiteHeader() {
   const { logOut, failed: logoutFailed } = useAdminLogout();
   const loggedIn = isAdminPath(pathname) && unlocked;
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const shortcuts = SHORTCUTS.filter((shortcut) => !shortcut.adminOnly || isAdmin || loggedIn);
 
   return (
     <header
@@ -87,7 +89,7 @@ export function SiteHeader() {
 
       <div className="flex min-h-[60px] items-center justify-end gap-[22px] justify-self-end max-[480px]:min-h-0 max-[480px]:gap-3">
         {/* 로그인했으면 이름과 로그아웃 버튼. 관리자 화면에서는 아래 Log-out 버튼만 보여 준다. */}
-        {!isAdminPath(pathname) && <GoogleUserMenu />}
+        {!isAdminPath(pathname) && <GoogleUserMenu onAdminChange={setIsAdmin} />}
         {/* 관리자 화면이 열려 있을 때만 Log-out 버튼을 보여 준다. 로그인은 런처에서 들어간다. */}
         {loggedIn && (
           <Button
@@ -114,7 +116,7 @@ export function SiteHeader() {
             sideOffset={10}
           >
             <ul className="grid grid-cols-3 gap-x-6 gap-y-4">
-              {SHORTCUTS.map((shortcut) => {
+              {shortcuts.map((shortcut) => {
                 const active = pathname === shortcut.href;
                 return (
                   <li key={shortcut.href}>

@@ -1,5 +1,6 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from shared.auth.adapter.inbound.api.v1.router.google_auth_router import require_admin
 from spokes.Launcher.feature.adapter.outbound.file_storage_adapter import StorageConfigError, StorageError
 from spokes.Launcher.feature.adapter.inbound.api.v1.schema.feature_schema import (
     FileRows,
@@ -18,7 +19,8 @@ def get_feature():
 
 # 파일 업로드: 올린 CSV·엑셀(.xlsx, .xls) 파일을 저장소(로컬 data 폴더 또는 Supabase Storage)에 저장하고,
 # 저장소에서 다시 읽어 파일마다 행·열 수, 열 이름, 앞 5행을 돌려준다.
-@router.post("/upload")
+# 관리자 전용: 비로그인 401, 관리자가 아니면 403. (검사가 먼저라 거부된 요청은 저장소에 닿지 않는다)
+@router.post("/upload", dependencies=[Depends(require_admin)])
 def upload_files(payload: UploadRequest) -> UploadResult:
     try:
         result = FeatureService().save_files(
@@ -33,8 +35,8 @@ def upload_files(payload: UploadRequest) -> UploadResult:
     return UploadResult(**result)
 
 
-# 전체 보기: 저장소에 저장된 파일 하나의 모든 행을 돌려준다. (엑셀은 첫 번째 시트)
-@router.post("/rows")
+# 전체 보기: 저장소에 저장된 파일 하나의 모든 행을 돌려준다. (엑셀은 첫 번째 시트) 관리자 전용.
+@router.post("/rows", dependencies=[Depends(require_admin)])
 def get_all_rows(payload: RowsRequest) -> FileRows:
     try:
         result = FeatureService().extract_all_rows(payload.filename)

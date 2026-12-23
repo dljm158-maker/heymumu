@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 
 // /admin 아래 화면은 백엔드가 관리자(관리자 메일로 로그인)라고 확인한 경우에만 보여 준다. 아니면 로그인 화면으로 보낸다.
 // 새로고침하면 다시 확인한 뒤 같은 화면을 보여 준다. 백엔드가 응답하지 않으면 내보내지 않고 그 자리에서 다시 시도하게 한다.
+// memberHref: 로그인은 했지만 관리자가 아닌 사람을 보낼 곳. 비로그인은 항상 로그인 화면으로 보낸다.
 // (화면을 가리는 잠금일 뿐이다. 메일을 읽고 보내는 API는 백엔드에서 따로 관리자 확인을 한다.)
-export function AdminGuard({ children }: { children: ReactNode }) {
+export function AdminGuard({ children, memberHref = "/login" }: { children: ReactNode; memberHref?: string }) {
   const router = useRouter();
   const unlocked = useAdminStore((state) => state.unlocked);
   const unlock = useAdminStore((state) => state.unlock);
@@ -23,7 +24,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
       .then((user) => {
         if (ignore) return;
         if (user?.is_admin) unlock();
-        else router.replace("/login");
+        else router.replace(user ? memberHref : "/login");
       })
       .catch(() => {
         if (!ignore) setFailed(true);
@@ -31,7 +32,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
     return () => {
       ignore = true;
     };
-  }, [unlocked, failed, unlock, router]);
+  }, [unlocked, failed, memberHref, unlock, router]);
 
   if (unlocked) return children;
   return (
