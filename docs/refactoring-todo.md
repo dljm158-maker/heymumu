@@ -76,10 +76,9 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - [x] 2단계 계획 승인
 - [x] 3단계 팀원 로그인과 My Page: `64c7102` (명단에만 1회용 인증 메일, `/auth/confirm`, `/mypage` 비밀번호 설정, 공개 회원가입 닫음, 가짜 데이터 테스트 34건 통과)
 - [x] 4단계 메일 관리 화면 `/mail`: `8071554` (팀원은 메일 API를 부르지 않음, 새 메일 잠금, 개수 숨김, [주소록] 버튼, 관리자 `?to=` 채우기)
-- [~] 5단계 주소록: 백엔드 끝(`GET /address-book`, 관리자 전용 POST·PATCH·DELETE, `ADDRESS_BOOK_EXCLUDED_EMAILS`로 제외, CORS에 PATCH·DELETE 추가, 가짜 데이터 테스트 31건 통과). 화면 `/address-book`은 동작(검색·팀 필터·복사·관리자 메일 링크·삭제 확인창·비어 있을 때 안내·권한별 이동)하지만 아래 레이아웃 문제가 남음. wip 커밋에 포함
+- [x] 5단계 주소록: 백엔드 끝(`GET /address-book`, 관리자 전용 POST·PATCH·DELETE, `ADDRESS_BOOK_EXCLUDED_EMAILS`로 제외, CORS에 PATCH·DELETE 추가, 가짜 데이터 테스트 31건 통과). 화면 `/address-book`: 검색·팀 필터·복사·관리자 메일 링크·삭제 확인창. 코드는 wip 커밋 `9b0590f`에 있고, 2026-12-23에 타입·린트·빌드·기존 테스트와 사용자 화면 확인까지 마침
 
 ### 남은 단계
-- [ ] 5단계 마무리: 주소록 레이아웃 수정 → ESLint·tsc·빌드·화면 확인 → 정식 커밋
 - [ ] 6단계 라운지 `/lounge`: 오피스와 같은 3D 스타일(소파·낮은 테이블·커피바·식물·큰 창·따뜻한 조명·게시판 "○○님, 환영합니다"/팀/담당), 버튼(메일 관리·주소록·My Page·로그아웃), 3팀·관리자에게만 "3팀 회의 공간" 문, 3D가 안 되면 2D 대체 화면
 - [ ] 7단계 3팀 회의 공간 `/office`: 3D 오피스 재사용 + 회의 테이블·의자 5개·화이트보드, 3팀·관리자만(`GET /spaces/office` 403), 관리자 메뉴·메일 정보 없음, 라운지로 돌아가기. 관리자 기존 대시보드는 그대로
 - [ ] `/feature/upload`, `/feature/rows` 관리자 전용으로 잠그기 (승인 7번)
@@ -87,17 +86,17 @@ use_cases가 adapter를, domain이 바깥 계층을 직접 import한다. use_cas
 - [ ] 마지막 확인: 관리자/3팀/다른 팀/명단 밖/비로그인/비밀번호 설정 전 × 모든 화면·API 표, 팀원 응답에 메일 제목·내용·개수가 없는지 네트워크까지 확인, 관리자 로그인·메일 회귀 확인, "되는 것 / 안 되는 것 / 내가 할 일"로 보고
 
 ### 알려진 문제
-- [ ] 주소록 화면: 개발 서버(`npm run dev`)에서 새 파일 `address-book-view.tsx`의 Tailwind 클래스 일부(`grid-cols-[1fr_1.6fr_80px_1fr_auto]`, `max-[760px]:hidden`, 검색 아이콘 `absolute`/`left-3` 등)가 CSS에 안 들어가 표 칸이 세로로 쌓이고 검색 아이콘이 글자와 겹침. 배포용 빌드(`npm run build`) CSS에는 들어 있음. 개발 서버 재시작·브라우저 캐시 끄기로도 그대로였음 → 원인 확인 필요(클래스 작성 방식 또는 개발 서버 스캔 문제)
+- [x] 주소록 화면 깨짐: 코드가 아니라 개발 서버가 주소록 파일이 반영되지 않은 옛 CSS를 계속 보낸 것이 원인(주소록에서만 쓰는 클래스 24개 누락, 옛 CSS로 재현 확인). 2026-12-23 새로 만들어진 CSS에서는 정상. 왜 어제는 재시작해도 안 풀렸는지는 모름. 다시 생기면 개발 서버를 끄고 `frontend/.next/dev`를 지운 뒤 다시 켠다
 - [ ] 사무실 3D 재디자인(13명, 이미지 #28 배치, `frontend/components/admin/office/*`, `agents.config.ts` 등)은 검사 통과했지만 따로 정식 커밋하지 않고 이번 wip 커밋에 함께 들어감
-- [ ] 로컬 `backend/.env`와 Vercel에 `ADMIN_EMAIL`이 없어서 `203276c` 이후 관리자 로그인이 막힘(503/관리자 아님). 사용자가 넣어야 함
+- [ ] Vercel에 `ADMIN_EMAIL`이 없으면 배포 후 관리자 로그인이 막힘(503/관리자 아님). 로컬 `backend/.env`에는 2026-12-23에 넣음
+- [x] 주소록 502(42501): Supabase `users` 표에 `service_role` 권한이 없던 것이 원인. 2026-12-23 사용자 승인 후 부여. 실행한 SQL과 취소 방법은 `docs/supabase-setup.sql`
 - [ ] 1~4단계 커밋과 이 wip 커밋은 아직 푸시하지 않음(푸시하면 바로 배포됨)
 
 ### 사용자가 할 일 (설정, Claude는 손대지 않음)
-- `backend/.env`와 Vercel 백엔드 환경변수에 `ADMIN_EMAIL`, `ADDRESS_BOOK_EXCLUDED_EMAILS` 추가
+- Vercel 백엔드 환경변수에 `ADMIN_EMAIL`, `ADDRESS_BOOK_EXCLUDED_EMAILS`, `SUPABASE_SECRET_KEY` 있는지 확인·추가 (로컬 `backend/.env`는 2026-12-23 완료)
 - Supabase: Resend SMTP 연결, Magic Link·Reset Password 메일 템플릿을 `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=magiclink`(재설정은 `type=recovery`)로 변경, Redirect URL에 `http://127.0.0.1:5173/auth/confirm`·`https://www.meetmooai.com/auth/confirm` 추가, 비밀번호 최소 길이 10, 공개 가입 끄기
 - 참고: 공개 가입을 끄면 팀원은 "처음 오셨나요?"로 계정이 생긴 뒤에야 구글 로그인도 됨
 
-### 내일 처음 할 일
-1. `git log --oneline -6`으로 wip 커밋 확인, `/mu-back`·`/mu-front`로 서버 켜기
-2. 주소록 레이아웃 문제 원인 찾기 → 고치고 5단계 확인·정식 커밋
-3. 6단계 라운지부터 이어서 진행
+### 다음 할 일
+1. `/feature/upload`, `/feature/rows` 관리자 전용 잠금
+2. 6단계 라운지부터 이어서 진행
