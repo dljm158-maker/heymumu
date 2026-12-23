@@ -1,5 +1,5 @@
 import { apiUrl, hasErrorDetail } from "@/lib/api";
-import { clearOfficeRole } from "@/lib/stores/office-role-store";
+import { ROLE_OFFICE_HREF } from "@/lib/office-roles";
 
 // 백엔드 member_schema.py의 MemberProfile과 같은 키
 export type MemberProfile = {
@@ -67,21 +67,40 @@ export async function getMyProfile(): Promise<MemberProfile> {
   return body;
 }
 
-// 새 비밀번호 설정. 성공하면 백엔드가 모든 기기에서 로그아웃시킨다.
+// 로그인하거나 비밀번호를 정한 뒤 갈 곳. 비밀번호 설정 전이면 설정 화면, 3팀은 역할을 고르는 오피스, 다른 팀은 메인 화면
+export function memberHomeHref(profile: MemberProfile): string {
+  if (!profile.password_set) return "/mypage";
+  return profile.can_enter_office ? ROLE_OFFICE_HREF : "/";
+}
+
+// 새 비밀번호 설정. 지금 로그인은 그대로 있고, 백엔드가 다른 기기에서만 로그아웃시킨다.
 export async function changeMyPassword(password: string, passwordConfirm: string): Promise<void> {
   await requestJson("/members/me/password", {
     method: "POST",
     body: JSON.stringify({ password, password_confirm: passwordConfirm }),
   });
-  clearOfficeRole();
 }
 
-// 처음 오셨나요? / 비밀번호를 잊었어요. 명단에 있든 없든 응답은 같다.
-export async function requestEmailLink(kind: "first-visit" | "forgot-password", email: string): Promise<void> {
-  await requestJson(`/auth/${kind}`, { method: "POST", body: JSON.stringify({ email }) });
+// 백엔드 auth_schema.py의 LoginCodeResult와 같은 키
+export type LoginCodeResult = { accepted: boolean; code_length: number; resend_after_seconds: number };
+
+function isLoginCodeResult(value: unknown): value is LoginCodeResult {
+  if (typeof value !== "object" || value === null) return false;
+  const fields = new Map<string, unknown>(Object.entries(value));
+  return (
+    fields.get("accepted") === true &&
+    ["code_length", "resend_after_seconds"].every((key) => typeof fields.get(key) === "number")
+  );
 }
 
-// 인증 메일 링크의 1회용 값을 백엔드에 보내 로그인 쿠키를 받는다.
-export async function confirmEmailLink(tokenHash: string, type: string): Promise<void> {
-  await requestJson("/auth/email/confirm", { method: "POST", body: JSON.stringify({ token_hash: tokenHash, type }) });
+// 처음 왔거나 비밀번호를 잊은 사람의 번호 요청. 응답은 누구에게나 같다.
+export async function requestLoginCode(email: string): Promise<LoginCodeResult> {
+  const body = await requestJson("/auth/code", { method: "POST", body: JSON.stringify({ email }) });
+  if (!isLoginCodeResult(body)) throw new MemberApiError("서버에서 올바르지 않은 응답을 받았습니다.", 502);
+  return body;
+}
+
+// 메일로 받은 번호를 백엔드에 보내 로그인 쿠키를 받는다.
+export async function verifyLoginCode(email: string, code: string): Promise<void> {
+  await requestJson("/auth/code/verify", { method: "POST", body: JSON.stringify({ email, code }) });
 }

@@ -9,9 +9,9 @@ export const GOOGLE_LOGIN_URL = apiUrl("/auth/google/login");
 
 // 로그인 취소·실패 때 백엔드가 /login?google_error=... 로 보낸다. 코드별 안내 문구
 export const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
-  cancelled: "구글 로그인을 취소했어요. 다시 시도하려면 아래 버튼을 눌러 주세요.",
-  failed: "구글 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.",
-  not_member: "팀 명단에 등록된 Google 계정만 로그인할 수 있습니다. 처음이라면 '처음 오셨나요?'로 시작해 주세요.",
+  cancelled: "구글 로그인이 끝나지 않았어요. 팀원은 메일과 비밀번호로 로그인해 주세요.",
+  failed: "구글 로그인에 실패했어요. 팀원은 메일과 비밀번호로 로그인해 주세요.",
+  not_member: "로그인할 수 없는 Google 계정이에요. 팀원은 메일과 비밀번호로 로그인해 주세요.",
 };
 
 function isGoogleUser(value: unknown): value is GoogleUser {

@@ -9,10 +9,8 @@ from shared.auth.adapter.outbound.google_auth_adapter import (
     GoogleAuthConfigError,
     GoogleAuthService,
     GoogleLoginError,
-    NotLoggedInError,
     SupabaseSession,
 )
-from shared.auth.adapter.outbound.auth_adapter import is_admin_email
 from shared.auth.adapter.outbound.auth_adapter import LoginError
 from shared.auth.use_cases.interactors.auth_interactor import AdminSession, AuthAccessError, AuthInteractor, MemberSession
 
@@ -60,18 +58,19 @@ async def finish_google_login(
 async def get_me(request: Request, response: Response):
     service = GoogleAuthService()
     try:
-        user, renewed = await service.get_current_user(
+        user, renewed = await AuthInteractor().current_login(
             request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE)
         )
-    except GoogleAuthConfigError as config_error:
-        raise HTTPException(status_code=503, detail="서버에 Supabase 설정이 없습니다.") from config_error
-    except NotLoggedInError:
+    except AuthAccessError as error:
+        if error.status_code not in (401, 403):
+            raise _deny(error) from error
+        # 명단 밖 계정으로 로그인돼 있어도 화면에는 로그인하지 않은 것과 똑같이 알린다.
         unauthorized = JSONResponse({"detail": "로그인이 필요합니다."}, status_code=401)
-        service.clear_session_cookies(unauthorized)
+        if error.status_code == 401:
+            service.clear_session_cookies(unauthorized)
         return unauthorized
     if renewed is not None:
         service.set_session_cookies(response, renewed)
-    user.is_admin = is_admin_email(user.email, user.email_verified)
     return user
 
 

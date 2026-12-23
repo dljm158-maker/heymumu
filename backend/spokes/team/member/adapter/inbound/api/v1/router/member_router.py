@@ -1,9 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import JSONResponse
 
 from shared.auth.adapter.inbound.api.v1.router.google_auth_router import require_admin, require_member, require_member_setup
 from shared.auth.adapter.outbound.auth_adapter import LoginError
-from shared.auth.adapter.outbound.google_auth_adapter import GoogleAuthService
 from shared.auth.use_cases.interactors.auth_interactor import AuthAccessError, MemberSession
 from spokes.team.member.adapter.inbound.api.v1.schema.member_schema import (
     AddressBookDeleteResult,
@@ -34,16 +32,16 @@ def get_my_profile(member: MemberSession = Depends(require_member_setup)) -> Mem
     return MemberInteractor().profile(member)
 
 
-# 새 비밀번호 설정. 성공하면 모든 기기에서 로그아웃되고 로그인 쿠키도 지운다.
+# 새 비밀번호 설정. 지금 로그인은 그대로 두고 다른 기기에서만 로그아웃된다.
 @router.post("/members/me/password", response_model=PasswordChangeResult)
-async def change_my_password(payload: PasswordChangeRequest, member: MemberSession = Depends(require_member_setup)):
+async def change_my_password(
+    payload: PasswordChangeRequest, member: MemberSession = Depends(require_member_setup)
+) -> PasswordChangeResult:
     try:
         await MemberInteractor().change_password(member, payload.password, payload.password_confirm)
     except LoginError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message, headers={"Cache-Control": "no-store"}) from error
-    response = JSONResponse({"logged_out": True}, headers={"Cache-Control": "no-store"})
-    GoogleAuthService().clear_session_cookies(response)
-    return response
+    return PasswordChangeResult(password_set=True)
 
 
 # 주소록 목록: 사무실에 들어갈 수 있는 사람만. (다른 팀, 비밀번호 설정 전, 명단 밖은 403)

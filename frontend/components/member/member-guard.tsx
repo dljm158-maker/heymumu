@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 // - 비로그인 → /login, 명단 밖 → /login (안내 문구)
 // - 비밀번호 설정 전 → /mypage
 // - space: 들어가려는 공간. 입장 여부는 백엔드가 준 값(can_enter_office, can_enter_lounge)만 쓴다.
-//   사무실에 못 들어가면 라운지로, 라운지에도 못 들어가면 메인 화면으로 보낸다. 라운지에서 사무실로 보내는 일은 없다.
+//   들어갈 수 없으면 메인 화면으로 보낸다. 라운지는 메인 화면의 아이콘으로 들어간다.
 // - 화면을 보는 중에 로그아웃하면 /login
 export function MemberGuard({ children, space }: { children: ReactNode; space?: "office" | "lounge" }) {
   const router = useRouter();
@@ -32,7 +32,7 @@ export function MemberGuard({ children, space }: { children: ReactNode; space?: 
           return;
         }
         if ((space === "office" && !result.can_enter_office) || (space === "lounge" && !result.can_enter_lounge)) {
-          router.replace(space === "office" && result.can_enter_lounge ? "/lounge" : "/");
+          router.replace("/");
           return;
         }
         setProfile(result);

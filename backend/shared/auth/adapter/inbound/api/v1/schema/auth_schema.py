@@ -30,21 +30,23 @@ class GoogleUser(BaseModel):
     password_set: bool = Field(default=False, exclude=True)  # app_metadata.password_set (사용자가 바꿀 수 없음)
 
 
-# POST /auth/first-visit, /auth/forgot-password 요청
-class EmailLinkRequest(BaseModel):
+# POST /auth/code 요청: 로그인 번호를 받을 메일
+class LoginCodeRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
 
 
 # 명단에 있든 없든 같은 응답을 준다. (누가 명단에 있는지 알아낼 수 없게)
-class EmailLinkResult(BaseModel):
+class LoginCodeResult(BaseModel):
     accepted: bool
+    code_length: int  # 화면에 보여 줄 번호 칸 수
+    resend_after_seconds: int  # '다시 보내기'를 누를 수 있을 때까지 남은 초
 
 
-# POST /auth/email/confirm 요청: 인증 메일 링크의 1회용 값
-class EmailConfirmRequest(BaseModel):
-    token_hash: str = Field(min_length=10, max_length=500)
-    type: str = Field(pattern=r"^(magiclink|recovery)$")
+# POST /auth/code/verify 요청: 메일로 받은 번호
+class LoginCodeVerifyRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=1, max_length=20)
 
 
-class EmailConfirmResult(BaseModel):
+class LoginCodeVerifyResult(BaseModel):
     authenticated: bool

@@ -161,7 +161,7 @@ def test_admin_api_stays_admin_only(monkeypatch, email, status_code, method, pat
     assert set(response.json()) == {"detail"}
 
 
-# 구글 로그인이 끝나면 관리자는 관리자 페이지로, 명단 회원은 역할을 고르는 오피스로 간다. (오피스에 못 들어가는 회원은 화면이 라운지로 보낸다)
+# 구글 로그인이 끝나면 관리자는 관리자 페이지로, 명단 회원은 역할을 고르는 오피스로 간다. (오피스에 못 들어가는 회원은 화면이 메인 화면으로 보낸다)
 @pytest.mark.parametrize("is_admin,path", [(True, "/admin"), (False, "/office/roles")])
 def test_google_login_destination(is_admin, path):
     assert GoogleAuthService().login_result_url(None, is_admin).endswith(path)

@@ -9,6 +9,10 @@ from shared.auth.adapter.outbound.repositories.auth_repository import RosterUnav
 
 logger = logging.getLogger(__name__)
 
+# Supabase는 틀린 번호와 만료된 번호를 같은 오류로 돌려준다. 그래서 두 경우에 모두 맞는 문구 하나를 쓴다.
+CODE_FAILED = "번호가 맞지 않거나 시간이 지났어요. 번호를 다시 확인하거나 ‘다시 보내기’를 눌러 주세요."
+
+
 class LoginError(Exception):
     """화면에 보여 줄 한글 문구와 HTTP 상태 코드를 함께 담는다."""
 
@@ -28,7 +32,7 @@ def is_admin_email(email: str, email_verified: bool) -> bool:
     return AuthEntity.is_admin(email, email_verified, get_admin_email())
 
 
-# Supabase Auth 연결: 이메일/비밀번호 로그인, 팀원 인증 메일, 비밀번호 설정. 누가 들어올 수 있는지는 AuthInteractor가 정한다.
+# Supabase Auth 연결: 이메일/비밀번호 로그인, 로그인 번호 메일, 비밀번호 설정. 누가 들어올 수 있는지는 AuthInteractor가 정한다.
 class AuthService:
 
     def __init__(self):
@@ -46,7 +50,7 @@ class AuthService:
         is_admin = is_admin_email(verified_email, bool(user.get("email_confirmed_at")))
         return SupabaseSession(access_token=access_token, refresh_token=refresh_token), verified_email, is_admin
 
-    # --- 팀원 인증 메일 (처음 오셨나요? / 비밀번호를 잊었어요) ---
+    # --- 로그인 번호 메일 (처음 왔거나 비밀번호를 잊은 사람) ---
     async def ensure_member_user(self, email: str) -> None:
         """명단 회원의 Supabase 로그인 계정이 없으면 만든다. (공개 회원가입을 꺼도 secret key로는 만들 수 있다)
         비밀번호 없이 만들고, 비밀번호 설정 전이라는 표시(app_metadata.password_set=false)를 남긴다."""
@@ -63,34 +67,34 @@ class AuthService:
         if response.status_code == 422 and code in ("email_exists", "user_already_exists", ""):
             return  # 이미 있으면 그대로 쓴다
         logger.warning("Supabase admin create user failed: HTTP %s code=%s", response.status_code, code)
-        raise LoginError(502, "인증 메일을 보내지 못했습니다.")
+        raise LoginError(502, "번호를 보내지 못했습니다.")
 
-    async def send_email_link(self, email: str, kind: str, redirect_to: str) -> None:
-        """1회용 인증 메일을 보낸다. 처음 방문은 Magic Link, 비밀번호 찾기는 Reset Password 메일 양식을 쓴다."""
+    async def send_login_code(self, email: str) -> None:
+        """로그인 번호 메일을 보낸다. 처음 온 사람과 비밀번호를 잊은 사람 모두 Supabase의 Magic Link 메일 양식을 쓴다."""
         url, key = self._public_config()
-        if kind == "first_visit":
-            path, payload = "otp", {"email": email, "create_user": False}
-        else:
-            path, payload = "recover", {"email": email}
         response = await self._request(
-            "POST", f"{url}/auth/v1/{path}", {"apikey": key}, payload, params={"redirect_to": redirect_to}
+            "POST", f"{url}/auth/v1/otp", {"apikey": key}, {"email": email, "create_user": False}
         )
         if not response.is_success:
-            logger.warning("Supabase email link failed (%s): HTTP %s code=%s", path, response.status_code, self._error_code(response))
-            raise LoginError(502, "인증 메일을 보내지 못했습니다.")
+            logger.warning("Supabase login code was not sent: HTTP %s code=%s", response.status_code, self._error_code(response))
+            raise LoginError(502, "번호를 보내지 못했습니다.")
 
-    async def verify_email_link(self, token_hash: str, link_type: str) -> SupabaseSession:
-        """메일 링크의 1회용 값으로 로그인 세션을 받는다."""
+    async def verify_login_code(self, email: str, code: str) -> SupabaseSession:
+        """메일로 받은 번호를 Supabase에 확인하고 로그인 세션을 받는다."""
         url, key = self._public_config()
         response = await self._request(
-            "POST", f"{url}/auth/v1/verify", {"apikey": key}, {"type": link_type, "token_hash": token_hash}
+            "POST", f"{url}/auth/v1/verify", {"apikey": key}, {"type": "email", "email": email, "token": code}
         )
         body = self._json(response)
         access_token, refresh_token = body.get("access_token"), body.get("refresh_token")
-        if not response.is_success or not isinstance(access_token, str) or not isinstance(refresh_token, str):
-            logger.warning("Supabase email link verify failed: HTTP %s", response.status_code)
-            raise LoginError(401, "인증 링크가 만료되었거나 이미 사용되었습니다. 인증 메일을 다시 받아 주세요.")
-        return SupabaseSession(access_token=access_token, refresh_token=refresh_token)
+        if response.is_success and isinstance(access_token, str) and isinstance(refresh_token, str):
+            return SupabaseSession(access_token=access_token, refresh_token=refresh_token)
+        logger.warning("Supabase login code verify failed: HTTP %s code=%s", response.status_code, self._error_code(response))
+        if response.status_code == 429:
+            raise LoginError(429, "지금 요청이 많아요. 잠시 뒤에 다시 시도해 주세요.")
+        if response.is_success or response.status_code >= 500:
+            raise LoginError(502, "번호를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.")
+        raise LoginError(401, CODE_FAILED)
 
     # --- 비밀번호 설정 (My Page) ---
     async def update_password(self, access_token: str, password: str) -> None:
@@ -106,31 +110,31 @@ class AuthService:
             if code == "same_password":
                 raise LoginError(422, "지금 쓰는 비밀번호와 다른 비밀번호를 입력해 주세요.")
             if response.status_code == 401:
-                raise LoginError(401, "로그인이 만료되었습니다. 인증 메일을 다시 받아 주세요.")
+                raise LoginError(401, "로그인이 만료되었습니다. 번호를 다시 받아 주세요.")
             raise LoginError(502, "비밀번호를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
 
-    async def mark_password_set(self, user_id: str) -> None:
-        """비밀번호 설정 완료를 app_metadata에 남긴다. (사용자가 직접 바꿀 수 없는 곳)"""
+    async def mark_password_set(self, user_id: str, password_set: bool) -> None:
+        """비밀번호를 정했는지를 Supabase 계정의 app_metadata에 남긴다. (사용자가 직접 바꿀 수 없는 곳)"""
         url, headers = self._admin_config()
         response = await self._request(
-            "PUT", f"{url}/auth/v1/admin/users/{user_id}", headers, {"app_metadata": {"password_set": True}}
+            "PUT", f"{url}/auth/v1/admin/users/{user_id}", headers, {"app_metadata": {"password_set": password_set}}
         )
         if not response.is_success:
             logger.warning("Supabase app_metadata update failed: HTTP %s", response.status_code)
-            raise LoginError(502, "비밀번호 설정 완료를 저장하지 못했습니다. 다시 시도해 주세요.")
+            raise LoginError(502, "비밀번호 설정 상태를 저장하지 못했습니다. 다시 시도해 주세요.")
 
-    async def logout_everywhere(self, access_token: str) -> None:
-        """모든 기기의 로그인을 끝낸다."""
+    async def logout_other_devices(self, access_token: str) -> None:
+        """지금 쓰는 기기만 남기고 다른 기기의 로그인을 끝낸다."""
         url, key = self._public_config()
         response = await self._request(
             "POST",
             f"{url}/auth/v1/logout",
             {"apikey": key, "Authorization": f"Bearer {access_token}"},
             None,
-            params={"scope": "global"},
+            params={"scope": "others"},
         )
         if not response.is_success and response.status_code != 401:
-            logger.warning("Supabase global logout failed: HTTP %s", response.status_code)
+            logger.warning("Supabase logout of other devices failed: HTTP %s", response.status_code)
 
     # --- Supabase 공통 ---
     def _public_config(self) -> tuple[str, str]:

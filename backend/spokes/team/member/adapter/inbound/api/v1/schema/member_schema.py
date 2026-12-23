@@ -25,7 +25,7 @@ class PasswordChangeRequest(BaseModel):
 
 
 class PasswordChangeResult(BaseModel):
-    logged_out: bool
+    password_set: bool
 
 
 # 주소록 한 줄. 이름·이메일·팀·담당 기능만 준다. (last_login_at 등은 넣지 않는다)

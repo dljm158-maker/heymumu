@@ -9,10 +9,10 @@ import { getMyProfile } from "@/lib/member-api";
 import { useAdminStore } from "@/lib/stores/admin-store";
 import { useMemberStore } from "@/lib/stores/member-store";
 
-// 헤더 아이콘을 정하는 값. 모두 백엔드가 준 결과 그대로다.
-export type HeaderAccess = { is_admin: boolean; can_enter_office: boolean; can_enter_lounge: boolean };
+// 헤더 아이콘을 정하는 값. 모두 백엔드가 준 결과 그대로다. password_set이 false면 헤더가 비밀번호를 정하는 화면으로 보낸다.
+export type HeaderAccess = { is_admin: boolean; can_enter_office: boolean; can_enter_lounge: boolean; password_set: boolean };
 
-export const NO_ACCESS: HeaderAccess = { is_admin: false, can_enter_office: false, can_enter_lounge: false };
+export const NO_ACCESS: HeaderAccess = { is_admin: false, can_enter_office: false, can_enter_lounge: false, password_set: true };
 
 // 로그인한 사람(방문자 또는 관리자)의 이름과 로그아웃 버튼. 로그인 상태는 백엔드 쿠키로 유지되므로 새로고침해도 다시 불러온다.
 // 관리자에게만 관리자 화면으로 가는 링크를 보여 준다. 관리자인지, 사무실과 라운지에 들어갈 수 있는지는 onAccessChange로 헤더에도 알린다.

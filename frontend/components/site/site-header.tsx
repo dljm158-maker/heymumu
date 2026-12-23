@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { House, LayoutGrid, ShieldUser, Sofa, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import type { HeaderAccess } from "@/components/site/google-user-menu";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { ROLE_OFFICE_HREF } from "@/lib/office-roles";
 import { isAdminPath, useAdminStore } from "@/lib/stores/admin-store";
+import { useMemberStore } from "@/lib/stores/member-store";
 import { useAdminLogout } from "@/lib/use-admin-logout";
 
 // 런처 안의 바로가기 아이콘. 새 아이콘은 이 목록 끝에 추가한다. adminOnly는 관리자에게만 보인다.
@@ -43,13 +44,23 @@ const roundIconClass =
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const unlocked = useAdminStore((state) => state.unlocked);
   const { logOut, failed: logoutFailed } = useAdminLogout();
   const loggedIn = isAdminPath(pathname) && unlocked;
   const [launcherOpen, setLauncherOpen] = useState(false);
-  const [access, setAccess] = useState<HeaderAccess>(NO_ACCESS);
+  const [menuAccess, setMenuAccess] = useState<HeaderAccess>(NO_ACCESS);
+  // 팀원 화면이 방금 확인한 내 정보가 있으면 그것을 쓴다. (비밀번호를 정한 직후 아이콘이 바로 나오게)
+  const profile = useMemberStore((state) => state.profile);
+  const access: HeaderAccess = profile ?? menuAccess;
+  const mustSetPassword = !access.password_set && pathname !== "/mypage";
   const showHome = loggedIn || pathname === "/lounge" || pathname === "/office" || pathname.startsWith("/office/");
   const shortcuts = SHORTCUTS.filter((shortcut) => !shortcut.adminOnly || access.is_admin || loggedIn);
+
+  // 비밀번호를 정하기 전에는 메인 화면을 포함한 다른 화면으로 갈 수 없다.
+  useEffect(() => {
+    if (mustSetPassword) router.replace("/mypage");
+  }, [mustSetPassword, router]);
 
   return (
     <header
@@ -105,7 +116,7 @@ export function SiteHeader() {
 
       <div className="flex min-h-[60px] items-center justify-end gap-[22px] justify-self-end max-[480px]:min-h-0 max-[480px]:flex-wrap max-[480px]:gap-3">
         {/* 로그인했으면 이름과 로그아웃 버튼. 관리자 화면에서는 아래 Log-out 버튼만 보여 준다. */}
-        {!isAdminPath(pathname) && <GoogleUserMenu onAccessChange={setAccess} />}
+        {!isAdminPath(pathname) && <GoogleUserMenu onAccessChange={setMenuAccess} />}
         {/* 관리자 화면, 사무실, 라운지에서 메인으로 돌아가는 버튼. 로그인은 그대로 유지된다. */}
         {showHome && (
           <Link
