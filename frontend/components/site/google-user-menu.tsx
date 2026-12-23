@@ -19,6 +19,7 @@ export const NO_ACCESS: HeaderAccess = { is_admin: false, can_enter_office: fals
 export function GoogleUserMenu({ onAccessChange }: { onAccessChange: (access: HeaderAccess) => void }) {
   const lock = useAdminStore((state) => state.lock);
   const setProfile = useMemberStore((state) => state.setProfile);
+  const setLoggedIn = useMemberStore((state) => state.setLoggedIn);
   const [user, setUser] = useState<GoogleUser | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -28,6 +29,7 @@ export function GoogleUserMenu({ onAccessChange }: { onAccessChange: (access: He
       .then((result) => {
         if (ignore) return;
         setUser(result);
+        setLoggedIn(result !== null);
         onAccessChange({ ...NO_ACCESS, is_admin: result?.is_admin === true });
         if (!result) return;
         // 사무실·라운지 아이콘은 백엔드가 준 결과로만 켠다. 확인이 안 되면 숨긴 채로 둔다.
@@ -41,18 +43,21 @@ export function GoogleUserMenu({ onAccessChange }: { onAccessChange: (access: He
         // 로그인 확인이 안 되면 로그인하지 않은 것처럼 보인다.
         if (ignore) return;
         setUser(null);
+        setLoggedIn(false);
         onAccessChange(NO_ACCESS);
       });
     return () => {
       ignore = true;
+      setLoggedIn(null);
     };
-  }, [onAccessChange]);
+  }, [onAccessChange, setLoggedIn]);
 
   async function handleLogout() {
     setErrorMessage("");
     try {
       await logoutGoogle();
       setUser(null);
+      setLoggedIn(false);
       onAccessChange(NO_ACCESS);
       lock(); // 관리자 전용 화면(/feature)에서 로그아웃하면 그 화면도 바로 닫는다.
       setProfile(null); // 사무실, 라운지 같은 팀원 화면도 바로 닫는다. (MemberGuard가 로그인 화면으로 보낸다)

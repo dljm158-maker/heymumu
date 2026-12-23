@@ -5,9 +5,13 @@ import type { MemberProfile } from "@/lib/member-api";
 type MemberState = {
   profile: MemberProfile | null;
   setProfile: (profile: MemberProfile | null) => void;
+  loggedIn: boolean | null; // 헤더가 백엔드로 확인한 로그인 여부. null이면 아직 모른다.
+  setLoggedIn: (loggedIn: boolean | null) => void;
 };
 
 export const useMemberStore = create<MemberState>()((set) => ({
   profile: null,
   setProfile: (profile) => set({ profile }),
+  loggedIn: null,
+  setLoggedIn: (loggedIn) => set({ loggedIn }),
 }));
