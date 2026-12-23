@@ -14,6 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from spokes.Launcher.feature.adapter.inbound.api.v1.router.feature_router import router as feature_router
+from spokes.admin.game_report.adapter.inbound.api.v1.router.game_report_router import router as game_report_router
+from spokes.admin.game_report.adapter.inbound.api.v1.router.game_report_router import save_router as game_report_save_router
 from spokes.admin.mail.adapter.outbound.mail_adapter import MailConfigError, MailSendError, MailService
 from spokes.admin.mail.adapter.inbound.api.v1.router.admin_router import router as admin_router
 from shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router
@@ -102,6 +104,10 @@ app.include_router(auth_router)
 
 # 관리자 메일 보내기·메일함 API (backend/spokes/admin/controller)
 app.include_router(admin_router)
+
+# 게임 개발실 보고서 보기·삭제 (관리자 전용), 저장 (보고 루틴 토큰) API (backend/spokes/admin/game_report)
+app.include_router(game_report_router)
+app.include_router(game_report_save_router)
 
 # 팀원 My Page·주소록·팀 공간 API (backend/spokes/team/member)
 app.include_router(member_router)

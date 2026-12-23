@@ -100,3 +100,27 @@ commit;
 -- drop function if exists public.enter_office_room(bigint, text);
 -- drop table if exists public.office_room_entries;
 -- commit;
+
+-- ------------------------------------------------------------
+-- 2026-12-23: 게임 개발 보고서 표 추가
+-- 이유: 게임 개발실의 날짜별 개발 보고서를 저장한다. 하루에 하나이고, 같은 날짜로 다시 저장하면 바뀐다.
+-- 영향: 새 표 하나만 만들었다. 기존 표와 데이터는 그대로다.
+--       anon·authenticated는 쓸 수 없고, 백엔드(service_role)만 쓴다.
+-- 확인: 백엔드에서 읽기만 확인했다(0건). 저장, 덮어쓰기, 삭제는 실제 DB에서 아직 시험하지 않았다.
+-- ------------------------------------------------------------
+begin;
+
+create table public.game_reports (
+  report_date date primary key,
+  body text not null check (char_length(body) between 1 and 20000),
+  created_at timestamptz not null default now()
+);
+
+alter table public.game_reports enable row level security;
+revoke all on table public.game_reports from public, anon, authenticated, service_role;
+grant select, insert, update, delete on table public.game_reports to service_role;
+
+commit;
+
+-- 취소할 때만 아래 줄의 주석을 풀어 실행한다. (저장된 보고서가 모두 지워진다)
+-- drop table if exists public.game_reports;
