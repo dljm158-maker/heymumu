@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const frameClass = "border border-[#333] dark:border-[#6a6e86]";
 
-// /office/roles: 역할을 고르고 사무실로 가는 오피스. 메일관리자는 관리자에게만 눌린다. (MemberGuard 안에서 쓴다)
+// /office/roles: 역할을 고르고 사무실로 가는 오피스. 메일관리자와 게이머는 관리자에게만 눌린다. (MemberGuard 안에서 쓴다)
 // "홈" 버튼은 상단 헤더에 있다.
 export function RoleOfficeView() {
   const isAdmin = useMemberStore((state) => state.profile?.is_admin === true);
@@ -27,9 +27,9 @@ export function RoleOfficeView() {
         <UnstableNotice />
       </header>
       <div className={cn("min-w-0", frameClass)}>
-        <AgentOffice mailLocked={!isAdmin} onSelect={setSelected} onStatus={updateStatus} selected={selected} statuses={statuses} />
+        <AgentOffice adminLocked={!isAdmin} onSelect={setSelected} onStatus={updateStatus} selected={selected} statuses={statuses} />
       </div>
-      <AgentList frameClass={frameClass} mailLocked={!isAdmin} onSelect={setSelected} selected={selected} statuses={statuses} />
+      <AgentList frameClass={frameClass} adminLocked={!isAdmin} onSelect={setSelected} selected={selected} statuses={statuses} />
     </main>
   );
 }

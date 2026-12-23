@@ -1,5 +1,5 @@
 // 관리자 화면의 에이전트 설정. 이 배열이 상세 화면(/admin/{id})을 모두 만든다.
-// AI 오피스와 목록에는 메일관리자만 나온다. 함께 나오는 역할 캐릭터 5명은 lib/office-roles.ts에 있다.
+// AI 오피스와 목록에는 adminOnly인 에이전트(메일관리자, 게이머)만 나온다. 함께 나오는 역할 캐릭터 5명은 lib/office-roles.ts에 있다.
 // - 준비 중인 에이전트에 실제 기능을 붙일 때: status를 "live"로 바꾸고,
 //   app/(site)/admin/[agentId]/page.tsx의 WORKSPACES에 화면 컴포넌트를 등록한다.
 // - 사무실 안의 자리와 움직임은 components/admin/office/office-layout.ts의 STATIONS에서 정한다.
@@ -41,6 +41,7 @@ export type AgentConfig = {
   name: string;
   englishName: string;
   status: "live" | "preparing";
+  adminOnly?: boolean; // true면 관리자만 연다. 팀원에게는 오피스에서 자물쇠로 보이고 /office/{id}에서도 내용이 나오지 않는다.
   summary: string;
   look: AgentLook;
   workLines: string[]; // 자기 자리에서 일할 때 말풍선
@@ -227,8 +228,9 @@ export const AGENTS: AgentConfig[] = [
     id: "gamer",
     name: "게이머",
     englishName: "Gamer",
-    status: "preparing",
-    summary: "게임 소식과 공략을 정리합니다.",
+    status: "live",
+    adminOnly: true,
+    summary: "클로드 듀엣에서 진행하는 게임 개발을 담당합니다.",
     look: {
       skin: "#f0bd95",
       hair: "#3a2a5a",
@@ -239,13 +241,10 @@ export const AGENTS: AgentConfig[] = [
       pants: "#2b3040",
       shoes: "#f4f5f8",
     },
-    workLines: ["새 게임 플레이 중", "공략 정리 중", "패치 노트 읽는 중"],
+    workLines: ["게임 기능 만드는 중", "플레이 테스트 중", "버그 잡는 중"],
     restLines: { sofa: "잠시 쉬는 중", coffee: "에너지 충전 중", bookshelf: "게임 잡지 보는 중" },
-    duties: ["게임 소식 정리", "공략 작성", "게임 추천"],
-    plannedFeatures: [
-      { title: "게임 소식", description: "새로 나온 게임과 업데이트를 모아 보여 줍니다." },
-      { title: "공략 모음", description: "어려운 구간을 단계별로 정리합니다." },
-    ],
+    duties: ["게임 기획과 규칙 정리", "게임 기능 개발", "플레이 테스트와 버그 수정"],
+    plannedFeatures: [],
   },
   {
     id: "headhunter",
@@ -324,6 +323,7 @@ export const AGENTS: AgentConfig[] = [
     name: "메일관리자",
     englishName: "Mail Manager",
     status: "live",
+    adminOnly: true,
     summary: "홈페이지 문의 메일을 확인하고 답장을 보냅니다.",
     look: {
       skin: "#f0bd95",

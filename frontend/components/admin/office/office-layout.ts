@@ -1,8 +1,9 @@
 import type { RestKind } from "@/lib/agents.config";
 import type { OfficeRoleId } from "@/lib/office-roles";
 
-// 오피스에 나오는 사람: 역할 캐릭터 5명과 메일관리자
-export type OfficeActorId = OfficeRoleId | "mail-manager";
+// 오피스에 나오는 사람: 역할 캐릭터 5명과 관리자 전용 에이전트 2명
+export type AdminActorId = "mail-manager" | "gamer";
+export type OfficeActorId = OfficeRoleId | AdminActorId;
 
 // 사무실 평면도(단위: m). x는 오른쪽, z는 앞쪽이 +다. 카메라가 (+x, +z) 모서리 위에서 내려다보므로
 // 화면에서는 마름모로 보인다: (-7,-7) 위, (7,-7) 오른쪽, (-7,7) 왼쪽, (7,7) 아래.
@@ -113,12 +114,12 @@ export const STATIONS: Record<OfficeActorId, Station> = {
   publisher: { seat: { x: 4.75, z: 0.85 }, stand: { x: 4.1, z: 0.5 }, heading: Math.PI / 2, sits: false, hub: "designer-hub" },
   dba: { seat: { x: 0.2, z: -5.9 }, stand: { x: 0.2, z: -4.5 }, heading: 0, sits: false, hub: "trade-hub" },
   "mail-manager": { seat: { x: 4.9, z: -5.05 }, stand: { x: 3.8, z: -5.3 }, heading: 0, sits: true, hub: "mail-in" },
+  gamer: { seat: { x: -0.2, z: 4.95 }, stand: { x: 0.2, z: 4.3 }, heading: 0, sits: true, hub: "gaming-hub" }, // 디벨로퍼 1 옆자리
 };
 
-// 아무도 쓰지 않는 장식용 의자 (원탁, 디벨로퍼 1 옆자리, 퍼블리셔 책상)
+// 아무도 쓰지 않는 장식용 의자 (원탁, 퍼블리셔 책상)
 export const SPARE_CHAIRS: { seat: Point; heading: number }[] = [
   ...TABLE_CHAIR_ANGLES.map((angle) => ({ seat: tableSeat(angle), heading: angle + Math.PI })),
-  { seat: { x: -0.2, z: 4.95 }, heading: 0 },
   { seat: { x: 5.65, z: -1.3 }, heading: Math.PI / 2 },
 ];
 

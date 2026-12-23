@@ -116,7 +116,7 @@ export function buildRoom(): OfficeRoom {
     buildCafe(materials),
     buildGallery(materials),
     put(buildWorkDesk(materials, ["document", "chart"], false), FURNITURE.gamingDeskLeft),
-    put(buildWorkDesk(materials, ["chart", "document"], false), FURNITURE.gamingDeskRight),
+    put(buildWorkDesk(materials, ["game", "document"], false), FURNITURE.gamingDeskRight),
     buildMeetingTable(materials),
     buildReception(materials),
     put(buildEasel(materials), FURNITURE.easel),

@@ -22,6 +22,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/admin": "관리자",
   // 관리자 AI 오피스의 에이전트 상세 화면 (예: /admin/mail-manager → 메일 관리자)
   ...Object.fromEntries(AGENTS.map((agent) => [`/admin/${agent.id}`, agent.name])),
+  "/admin/gamer": "게임 개발실",
 };
 
 // 현재 위치 표시(예: 홈 > 타이타닉 > 학습 데이터). 메인 화면(/)과 목록에 없는 주소에서는 보이지 않는다.

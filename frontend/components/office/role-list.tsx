@@ -39,7 +39,7 @@ export function ActorSummary({ actor, statuses, note }: { actor: OfficeActor; st
 }
 
 // 3D 오피스와 같은 순서로 쓰는 2D 목록: 역할을 누르면 그 아래에 "사무실로 이동"이 나온다.
-// children: 역할과 라운지 사이에 넣을 줄 (관리자 화면의 메일관리자)
+// children: 역할과 라운지 사이에 넣을 줄 (메일관리자, 게이머)
 export function RoleList({
   statuses,
   selected,

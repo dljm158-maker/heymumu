@@ -14,7 +14,7 @@ import type { AgentLabels, OfficeScene } from "@/components/admin/office/office-
 import { RoomNotice } from "@/components/office/room-notice";
 import { cn } from "@/lib/utils";
 
-// 역할 선택 외에 오피스에 함께 세울 사람. 누르면 href로 바로 간다. href가 null이면 보이기만 하고 눌리지 않는다. (메일관리자)
+// 역할 선택 외에 오피스에 함께 세울 사람. 누르면 href로 바로 간다. href가 null이면 보이기만 하고 눌리지 않는다. (메일관리자, 게이머)
 export type LinkActor = OfficeActor & { href: string | null };
 export type AgentStatuses = Partial<Record<OfficeActorId, AgentStatus>>;
 

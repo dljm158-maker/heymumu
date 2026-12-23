@@ -12,14 +12,14 @@ export function generateStaticParams() {
 export const dynamicParams = false;
 
 // 사무실에서 캐릭터를 누른 3팀 회원이 보는 화면. 관리자는 /admin/{id}로 간다.
-// 실제 관리자 기능이 있는 캐릭터(status가 "live")는 관리자 전용이므로 여기서는 "준비 중"만 보여 준다.
+// 실제 관리자 기능이 있거나(status가 "live") 관리자 전용(adminOnly)인 캐릭터는 여기서는 "준비 중"만 보여 준다.
 export default async function OfficeAgentPage({ params }: { params: Promise<{ agentId: string }> }) {
   const { agentId } = await params;
   const agent = findAgent(agentId);
   if (!agent) notFound();
   return (
     <MemberGuard space="office">
-      {agent.status === "live" ? (
+      {agent.status === "live" || agent.adminOnly ? (
         <main className="grid flex-1 place-content-center justify-items-center gap-3 px-4 py-16 text-center">
           <h1 className="text-[28px] font-bold">{agent.name}</h1>
           <p className="text-[16px] text-[#586273] dark:text-[#a3a7ba]">준비 중</p>
