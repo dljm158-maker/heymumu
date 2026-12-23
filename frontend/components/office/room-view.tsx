@@ -2,15 +2,14 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { findOfficeRole } from "@/lib/office-roles";
 import type { OfficeRole } from "@/lib/office-roles";
-import { useOfficeRoleStore } from "@/lib/stores/office-role-store";
+import { useMyOfficeRole } from "@/lib/stores/office-room-store";
 import { RoleRequired } from "@/components/office/role-required";
 import { Button } from "@/components/ui/button";
 
 // 룸 5개가 함께 쓰는 화면. 실제 작업 기능은 아직 없다. (MemberGuard 안에서 쓴다)
 export function RoomView({ room }: { room: OfficeRole }) {
-  const myRole = findOfficeRole(useOfficeRoleStore((state) => state.roleId));
+  const myRole = useMyOfficeRole();
   // 앞 화면에서 내려온 만큼 내려간 채로 열리지 않게 맨 위부터 보여 준다.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });

@@ -10,6 +10,7 @@ import httpx
 from fastapi import Response
 
 from shared.auth.adapter.inbound.api.v1.schema.auth_schema import GoogleUser
+from shared.auth.adapter.outbound.supabase_client_adapter import SupabaseClientAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -201,11 +202,9 @@ class GoogleAuthService:
 
     async def _fetch_user(self, url: str, key: str, access_token: str) -> GoogleUser | None:
         try:
-            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-                response = await client.get(
-                    f"{url}/auth/v1/user",
-                    headers={"apikey": key, "Authorization": f"Bearer {access_token}"},
-                )
+            response = await SupabaseClientAdapter.get(
+                f"{url}/auth/v1/user", {"apikey": key, "Authorization": f"Bearer {access_token}"}
+            )
         except httpx.HTTPError:
             logger.warning("Supabase user request failed: network error")
             return None

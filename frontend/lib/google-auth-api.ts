@@ -1,5 +1,5 @@
 import { apiUrl, hasErrorDetail } from "@/lib/api";
-import { clearOfficeRole } from "@/lib/stores/office-role-store";
+import { leaveMyRoom, resetOfficeRooms } from "@/lib/stores/office-room-store";
 
 // 백엔드 GET /auth/me의 GoogleUser 응답과 같은 키. 구글로 들어온 관리자와 이메일로 들어온 방문자가 함께 쓴다.
 export type GoogleUser = { name: string; email: string; picture: string | null; is_admin: boolean };
@@ -33,7 +33,7 @@ function isGoogleUser(value: unknown): value is GoogleUser {
 export async function getGoogleUser(): Promise<GoogleUser | null> {
   const response = await fetch(apiUrl("/auth/me"), { cache: "no-store" });
   if (response.status === 401) {
-    clearOfficeRole(); // 다른 탭에서 로그아웃했거나 로그인이 끝난 경우
+    resetOfficeRooms(); // 다른 탭에서 로그아웃했거나 로그인이 끝난 경우
     return null;
   }
   const body: unknown = await response.json();
@@ -45,7 +45,7 @@ export async function getGoogleUser(): Promise<GoogleUser | null> {
 }
 
 export async function logoutGoogle(): Promise<void> {
+  await leaveMyRoom(); // 로그인이 끝나기 전에 내 룸을 먼저 비운다
   const response = await fetch(apiUrl("/auth/logout"), { method: "POST" });
   if (!response.ok) throw new Error(`로그아웃에 실패했습니다. (HTTP ${response.status})`);
-  clearOfficeRole();
 }

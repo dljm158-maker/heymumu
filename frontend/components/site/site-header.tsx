@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { OfficeRoomSync } from "@/components/office/office-room-sync";
 import { PAGE_GUTTER } from "@/components/site/page-container";
 import { GoogleUserMenu, NO_ACCESS } from "@/components/site/google-user-menu";
 import type { HeaderAccess } from "@/components/site/google-user-menu";
@@ -70,6 +71,7 @@ export function SiteHeader() {
         "max-[480px]:min-h-[100px] max-[480px]:grid-cols-[auto_minmax(0,1fr)] max-[480px]:gap-3 max-[480px]:px-4 max-[480px]:pt-2 max-[480px]:pb-4",
       )}
     >
+      <OfficeRoomSync enabled={access.can_enter_office || loggedIn} />
       <div className="-ml-3 flex flex-none flex-col items-center gap-1.5 justify-self-start max-[480px]:-ml-1.5">
         <Link
           aria-label="메인 페이지로 이동"

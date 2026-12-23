@@ -41,6 +41,7 @@ class MemberSession:
     """로그인한 관리자 또는 명단 회원."""
 
     is_admin: bool
+    member_id: int | None  # 명단(users 표)의 번호. 관리자는 명단에서 못 찾으면 None. 권한 판단에는 쓰지 않는다
     name: str
     team: str
     role: str
@@ -86,14 +87,17 @@ class AuthInteractor:
         """관리자 또는 명단 회원만 통과. 비로그인 401, 명단 밖 403, 비밀번호 설정 전 403(allow_password_unset이 아니면)."""
         user, access_token, renewed = await self._current_user(access_cookie, refresh_cookie)
         if is_admin_email(user.email, user.email_verified):
-            name = await self._admin_member_name() or user.name
-            return MemberSession(True, name, "", "", True, user.user_id, access_token, renewed)
+            member = await self._admin_member()
+            name = (member.name.strip() if member else "") or user.name
+            return MemberSession(True, member.id if member else None, name, "", "", True, user.user_id, access_token, renewed)
         member = await self._find_member(user.email) if user.email_verified else None
         if member is None:
             raise AuthAccessError(403, NOT_ALLOWED)
         if not user.password_set and not allow_password_unset:
             raise AuthAccessError(403, "비밀번호를 먼저 설정해 주세요.")
-        return MemberSession(False, member.name, member.team, member.role, user.password_set, user.user_id, access_token, renewed)
+        return MemberSession(
+            False, member.id, member.name, member.team, member.role, user.password_set, user.user_id, access_token, renewed
+        )
 
     # --- 이메일·비밀번호 로그인 ---
     async def login(self, email: str, password: str) -> tuple[SupabaseSession, bool]:
@@ -180,15 +184,14 @@ class AuthInteractor:
         await self._auth.logout_other_devices(member.access_token)
 
     # --- 내부 ---
-    async def _admin_member_name(self) -> str:
-        """관리자의 명단 이름. ADMIN_MEMBER_EMAIL로 이름만 찾고 권한 판단에는 쓰지 않는다. 못 찾으면 빈 문자열."""
+    async def _admin_member(self) -> RosterMember | None:
+        """관리자 본인의 명단 정보. ADMIN_MEMBER_EMAIL로 이름과 번호(룸 자리)만 찾고 권한 판단에는 쓰지 않는다. 못 찾으면 None."""
         try:
-            member = await self._roster.find_member(os.getenv("ADMIN_MEMBER_EMAIL", ""))
+            return await self._roster.find_member(os.getenv("ADMIN_MEMBER_EMAIL", ""))
         except RosterUnavailableError:
-            # 이름을 못 읽었다고 관리자를 막지는 않는다.
-            logger.warning("admin member name was not loaded")
-            return ""
-        return member.name.strip() if member else ""
+            # 명단을 못 읽었다고 관리자를 막지는 않는다.
+            logger.warning("admin member was not loaded")
+            return None
 
     async def _current_user(self, access_cookie: str | None, refresh_cookie: str | None):
         try:

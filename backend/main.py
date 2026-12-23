@@ -20,6 +20,7 @@ from shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth
 from shared.auth.adapter.inbound.api.v1.router.google_auth_router import router as google_auth_router
 from spokes.team.member.adapter.inbound.api.v1.router.member_router import admin_router as member_admin_router
 from spokes.team.member.adapter.inbound.api.v1.router.member_router import router as member_router
+from spokes.team.member.adapter.inbound.api.v1.router.office_room_router import router as office_room_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.crime_router import router as crime_router
 from spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
@@ -104,6 +105,9 @@ app.include_router(admin_router)
 
 # 팀원 My Page·주소록·팀 공간 API (backend/spokes/team/member)
 app.include_router(member_router)
+
+# 사무실 룸 입장 상태 API (관리자와 3팀, backend/spokes/team/member)
+app.include_router(office_room_router)
 
 # 주소록 추가·수정·삭제 (관리자 전용, backend/spokes/team/member)
 app.include_router(member_admin_router)

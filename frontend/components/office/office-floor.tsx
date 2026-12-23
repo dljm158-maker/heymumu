@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import type { OfficeRoom } from "@/lib/office-room-api";
 import { OFFICE_ROLES } from "@/lib/office-roles";
 import type { OfficeRole, OfficeRoleId } from "@/lib/office-roles";
 import { AgentAvatar } from "@/components/admin/agent-avatar";
@@ -151,14 +152,14 @@ const FLOOR_CLASS: Record<OfficeRoleId, string> = {
   dba: "bg-[#efdfdc] dark:bg-[#3a2928]",
 };
 
-function Room({ role, memberName }: { role: OfficeRole; memberName: string | null }) {
-  const mine = memberName !== null;
+function Room({ role, occupant }: { role: OfficeRole; occupant: OfficeRoom | undefined }) {
+  const mine = occupant?.is_mine === true;
   const upper = role.room <= 3; // 1~3번은 복도 위, 4~5번은 복도 아래
   const width = upper ? 320 : 480;
   return (
     <li className={cn("relative", upper ? "min-[901px]:col-span-2" : "min-[901px]:col-span-3")}>
       <Link
-        aria-label={`룸 ${role.room} ${role.name}: ${role.work}${mine ? " (내 룸)" : ""}`}
+        aria-label={`룸 ${role.room} ${role.name}: ${role.work}${occupant ? `. ${occupant.name}` : ""}${mine ? " (내 룸)" : ""}`}
         className={cn(
           "flex h-full flex-col transition-[filter] hover:brightness-95 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-[#0b5cab] dark:hover:brightness-110",
           mine ? "bg-[#fff3c4] shadow-[inset_0_0_0_5px_#e0a100] dark:bg-[#4a4020] dark:shadow-[inset_0_0_0_5px_#ffd166]" : FLOOR_CLASS[role.id],
@@ -176,12 +177,18 @@ function Room({ role, memberName }: { role: OfficeRole; memberName: string | nul
           <svg aria-hidden="true" className="block h-auto w-full" viewBox={`0 0 ${width} 210`}>
             {ROOM_PROPS[role.id]}
           </svg>
-          {mine && (
-            <span className="absolute bottom-[7%] left-[4%] flex flex-col items-center" data-me="">
+          {/* 내 캐릭터만 강조한다. 다른 사람은 이름표와 캐릭터만 보인다. */}
+          {occupant && (
+            <span className="absolute bottom-[7%] left-[4%] flex flex-col items-center" data-occupant={mine ? "me" : "other"}>
               <span className="mb-1 rounded-md bg-[#1b1d27] px-2.5 py-1.5 text-[14px] leading-none font-bold whitespace-nowrap text-white shadow-[0_2px_6px_rgba(0,0,0,0.3)] max-[480px]:px-2 max-[480px]:text-[12px]">
-                {role.name}-{memberName}
+                {role.name}-{occupant.name}
               </span>
-              <span className="size-[72px] overflow-hidden rounded-full border-[3px] border-[#e0a100] bg-white shadow-[0_3px_8px_rgba(0,0,0,0.3)] max-[480px]:size-14">
+              <span
+                className={cn(
+                  "size-[72px] overflow-hidden rounded-full border-[3px] bg-white shadow-[0_3px_8px_rgba(0,0,0,0.3)] max-[480px]:size-14",
+                  mine ? "border-[#e0a100]" : "border-white",
+                )}
+              >
                 <AgentAvatar className="size-full" look={role.look} />
               </span>
             </span>
@@ -201,9 +208,9 @@ function Room({ role, memberName }: { role: OfficeRole; memberName: string | nul
 }
 
 // 위에서 내려다본 2D 사무실 평면도. 룸을 누르면 그 룸의 페이지로 간다. 좁은 화면에서는 룸이 세로로 놓인다.
-export function OfficeFloor({ myRoleId, memberName }: { myRoleId: OfficeRoleId; memberName: string }) {
+export function OfficeFloor({ occupants }: { occupants: OfficeRoom[] }) {
   const rooms = OFFICE_ROLES.map((role) => (
-    <Room key={role.id} memberName={role.id === myRoleId ? memberName : null} role={role} />
+    <Room key={role.id} occupant={occupants.find((room) => room.role_id === role.id)} role={role} />
   ));
   return (
     <ul

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useMemberStore } from "@/lib/stores/member-store";
 import { AgentList } from "@/components/admin/agent-list";
 import { AgentOffice } from "@/components/admin/agent-office";
+import { UnstableNotice } from "@/components/office/room-notice";
 import { useRoleOffice } from "@/components/office/role-office";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ export function RoleOfficeView() {
       <header>
         <h1 className="text-[28px] font-bold max-[600px]:text-[24px]">오피스</h1>
         <p className="mt-1 text-[15px] text-[#586273] dark:text-[#a3a7ba]">맡을 역할을 누르고 “사무실로 이동”을 눌러 주세요.</p>
+        <UnstableNotice />
       </header>
       <div className={cn("min-w-0", frameClass)}>
         <AgentOffice mailLocked={!isAdmin} onSelect={setSelected} onStatus={updateStatus} selected={selected} statuses={statuses} />

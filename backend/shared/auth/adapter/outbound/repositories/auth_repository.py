@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from shared.auth.adapter.outbound.supabase_client_adapter import SupabaseClientAdapter
 from shared.auth.domain.entities.auth_entity import AuthEntity
 
 logger = logging.getLogger(__name__)
@@ -79,8 +80,7 @@ class AuthRepository:
     async def _select(self, columns: str) -> list[dict]:
         url, headers = supabase_rest_config()
         try:
-            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-                response = await client.get(f"{url}/rest/v1/users", params={"select": columns}, headers=headers)
+            response = await SupabaseClientAdapter.get(f"{url}/rest/v1/users", headers, {"select": columns})
         except httpx.HTTPError as error:
             raise RosterUnavailableError("roster request failed") from error
         if not response.is_success:

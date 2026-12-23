@@ -1,7 +1,7 @@
 import type { AgentLook, RestKind } from "@/lib/agents.config";
 
 // 오피스(역할 고르기)와 사무실(룸)이 함께 쓰는 역할 설정. 역할 이름, 하는 일, 룸 번호는 여기서만 고친다.
-// 고른 역할은 화면 표시용이다. 입장이나 권한은 백엔드가 판단하며 이 값을 쓰지 않는다.
+// id는 백엔드 office_room_constant.py의 ROLE_IDS와 같아야 한다. 고른 역할은 룸 자리를 뜻할 뿐 권한 판단에 쓰지 않는다.
 export type OfficeRoleId = "architect" | "developer-1" | "developer-2" | "publisher" | "dba";
 
 export type OfficeRole = {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Sofa } from "lucide-react";
 import { OFFICE_ROLES } from "@/lib/office-roles";
 import type { OfficeRoleId } from "@/lib/office-roles";
+import { takenRoom, useMyOfficeRole, useOfficeRoomStore } from "@/lib/stores/office-room-store";
 import { AgentAvatar } from "@/components/admin/agent-avatar";
 import type { OfficeActor } from "@/components/admin/office/agent-machine";
 import { STATE_DOT_CLASS, statusOf, useEnterOffice } from "@/components/office/role-office";
@@ -53,24 +54,37 @@ export function RoleList({
   children?: ReactNode;
 }) {
   const enterOffice = useEnterOffice();
+  const rooms = useOfficeRoomStore((state) => state.rooms);
+  const entering = useOfficeRoomStore((state) => state.entering);
+  const myRole = useMyOfficeRole();
   return (
     <ul className="flex flex-col gap-3">
       {OFFICE_ROLES.map((role) => {
         const open = selected === role.id;
+        const taken = takenRoom(rooms, role.id);
         return (
           <li className={frameClass} key={role.id}>
             <button
+              aria-disabled={taken !== undefined}
               aria-expanded={open}
-              className={cn(ROW_CLASS, "cursor-pointer", open && "bg-[#fff6dc] dark:bg-[#3a3520]")}
+              className={cn(ROW_CLASS, taken ? "cursor-not-allowed" : "cursor-pointer", open && "bg-[#fff6dc] dark:bg-[#3a3520]")}
               onClick={() => onSelect(open ? null : role.id)}
               type="button"
             >
               <ActorSummary actor={role} note={role.work} statuses={statuses} />
+              {taken && (
+                <span className="max-w-[40%] flex-none rounded bg-[#5c6170] px-2 py-1.5 text-center text-[13px] font-bold text-white">
+                  사용 중 · {taken.name}
+                </span>
+              )}
+              {myRole?.id === role.id && (
+                <span className="flex-none rounded bg-[#8a5a00] px-2 py-1.5 text-[13px] font-bold text-white">★ 내 룸</span>
+              )}
             </button>
             {open && (
               <div className="bg-[#fff6dc] px-3.5 pb-3 dark:bg-[#3a3520]">
-                <Button className="h-11 w-full text-[15px]" onClick={() => enterOffice(role.id)}>
-                  사무실로 이동 →
+                <Button className="h-11 w-full text-[15px]" disabled={entering} onClick={() => enterOffice(role.id)}>
+                  {entering ? "들어가는 중..." : "사무실로 이동 →"}
                 </Button>
               </div>
             )}

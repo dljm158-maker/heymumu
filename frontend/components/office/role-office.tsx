@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { OFFICE_ROLES } from "@/lib/office-roles";
 import type { OfficeRoleId } from "@/lib/office-roles";
-import { useOfficeRoleStore } from "@/lib/stores/office-role-store";
+import { enterRoom, ROOM_TAKEN_MESSAGE, showRoomNotice, takenRoom, useMyOfficeRole, useOfficeRoomStore } from "@/lib/stores/office-room-store";
 import type { AgentState, AgentStatus, OfficeActor } from "@/components/admin/office/agent-machine";
 import { LANDMARKS } from "@/components/admin/office/office-layout";
 import type { LandmarkId, OfficeActorId } from "@/components/admin/office/office-layout";
 import type { AgentLabels, OfficeScene } from "@/components/admin/office/office-scene";
+import { RoomNotice } from "@/components/office/room-notice";
 import { cn } from "@/lib/utils";
 
 // 역할 선택 외에 오피스에 함께 세울 사람. 누르면 href로 바로 간다. href가 null이면 보이기만 하고 눌리지 않는다. (메일관리자)
@@ -31,23 +32,28 @@ export function statusOf(statuses: AgentStatuses, actor: OfficeActor): AgentStat
   return statuses[actor.id] ?? { state: "SITTING_WORKING", activity: actor.workLines[0] };
 }
 
-// 3D 오피스와 2D 목록이 함께 쓰는 상태: 지금 하는 일(화면 연출)과 누른 역할
+// 3D 오피스와 2D 목록이 함께 쓰는 상태: 지금 하는 일(화면 연출)과 누른 역할. 다른 사람이 쓰는 역할은 고를 수 없다.
 export function useRoleOffice() {
   const [statuses, setStatuses] = useState<AgentStatuses>({});
-  const [selected, setSelected] = useState<OfficeRoleId | null>(null);
+  const [picked, setPicked] = useState<OfficeRoleId | null>(null);
+  const taken = useOfficeRoomStore((state) => takenRoom(state.rooms, picked) !== undefined);
+  const selected = taken ? null : picked; // 고르고 있는 사이에 다른 사람이 들어간 경우
+  const setSelected = useCallback((id: OfficeRoleId | null) => {
+    const refused = takenRoom(useOfficeRoomStore.getState().rooms, id) !== undefined;
+    setPicked(refused ? null : id);
+    showRoomNotice(refused ? ROOM_TAKEN_MESSAGE : "");
+  }, []);
   const updateStatus = useCallback((id: OfficeActorId, status: AgentStatus) => {
     setStatuses((previous) => ({ ...previous, [id]: status }));
   }, []);
   return { statuses, updateStatus, selected, setSelected };
 }
 
-// "사무실로 이동": 고른 역할을 저장하고 사무실로 간다.
+// "사무실로 이동": 고른 룸에 들어가고, 들어갔을 때만 사무실로 간다.
 export function useEnterOffice() {
   const router = useRouter();
-  const chooseRole = useOfficeRoleStore((state) => state.chooseRole);
-  return (roleId: OfficeRoleId) => {
-    chooseRole(roleId);
-    router.push("/office");
+  return async (roleId: OfficeRoleId) => {
+    if (await enterRoom(roleId)) router.push("/office");
   };
 }
 
@@ -73,6 +79,9 @@ export function RoleOffice({
 }) {
   const router = useRouter();
   const enterOffice = useEnterOffice();
+  const rooms = useOfficeRoomStore((state) => state.rooms);
+  const entering = useOfficeRoomStore((state) => state.entering);
+  const myRole = useMyOfficeRole();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
@@ -162,6 +171,7 @@ export function RoleOffice({
       ref={containerRef}
       role="group"
     >
+      <RoomNotice />
       <canvas aria-hidden="true" className="absolute inset-0 block size-full" ref={canvasRef} />
 
       {phase !== "ready" && (
@@ -188,32 +198,39 @@ export function RoleOffice({
           >
             {LANDMARKS.lounge.label}
           </Link>
-          {OFFICE_ROLES.map((role) => (
-            <div className="contents" key={role.id}>
-              {bubble(role)}
-              <button
-                aria-expanded={selected === role.id}
-                aria-label={`${role.name}: ${role.work}`}
-                className={cn(tagClass, "cursor-pointer")}
-                data-tag={role.id}
-                onClick={() => onSelect(role.id)}
-                type="button"
-                {...hoverProps(role.id)}
-              >
-                {dot(role)}
-                {role.name}
-              </button>
-              <button
-                aria-label={`${role.name} 역할로 사무실로 이동`}
-                className="invisible absolute top-0 left-0 z-10 cursor-pointer rounded-lg bg-[#1b1d27] px-3.5 py-2.5 text-[14px] leading-none font-bold whitespace-nowrap text-white shadow-[0_3px_12px_rgba(0,0,0,0.4)] after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[7px] after:border-x-transparent after:border-t-[#1b1d27] hover:bg-[#3a3e55] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd166] max-[600px]:text-[13px]"
-                data-action={role.id}
-                onClick={() => enterOffice(role.id)}
-                type="button"
-              >
-                사무실로 이동 →
-              </button>
-            </div>
-          ))}
+          {OFFICE_ROLES.map((role) => {
+            const taken = takenRoom(rooms, role.id);
+            return (
+              <div className="contents" key={role.id}>
+                {bubble(role)}
+                <button
+                  aria-disabled={taken !== undefined}
+                  aria-expanded={selected === role.id}
+                  aria-label={`${role.name}: ${role.work}${taken ? `. 사용 중, ${taken.name}` : myRole?.id === role.id ? ". 내 룸" : ""}`}
+                  className={cn(tagClass, taken ? "cursor-not-allowed bg-white/85 text-[#6b6f80] hover:bg-white/85" : "cursor-pointer")}
+                  data-tag={role.id}
+                  onClick={() => onSelect(role.id)}
+                  type="button"
+                  {...hoverProps(role.id)}
+                >
+                  {dot(role)}
+                  {role.name}
+                  {taken && <span className="rounded bg-[#6b6f80] px-1.5 py-0.5 text-[11px] text-white max-[900px]:text-[9px]">사용 중 · {taken.name}</span>}
+                  {myRole?.id === role.id && <span className="rounded bg-[#8a5a00] px-1.5 py-0.5 text-[11px] text-white max-[900px]:text-[9px]">내 룸</span>}
+                </button>
+                <button
+                  aria-label={`${role.name} 역할로 사무실로 이동`}
+                  className="invisible absolute top-0 left-0 z-10 cursor-pointer rounded-lg bg-[#1b1d27] px-3.5 py-2.5 text-[14px] leading-none font-bold whitespace-nowrap text-white shadow-[0_3px_12px_rgba(0,0,0,0.4)] after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-x-[6px] after:border-t-[7px] after:border-x-transparent after:border-t-[#1b1d27] hover:bg-[#3a3e55] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd166] max-[600px]:text-[13px]"
+                  data-action={role.id}
+                  disabled={entering}
+                  onClick={() => enterOffice(role.id)}
+                  type="button"
+                >
+                  {entering ? "들어가는 중..." : "사무실로 이동 →"}
+                </button>
+              </div>
+            );
+          })}
           {linkActors.map((actor) => (
             <div className="contents" key={actor.id}>
               {bubble(actor)}
