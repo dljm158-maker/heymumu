@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 // 팀원 공간의 입구. 백엔드가 관리자 또는 명단 회원이라고 확인한 경우에만 보여 준다.
 // - 비로그인 → /login, 명단 밖 → /login (안내 문구)
 // - 비밀번호 설정 전 → /mypage
-// - office: 3팀 회의 공간처럼 들어갈 수 없는 사람은 /lounge로 보낸다.
+// - office: 사무실과 공용 라운지. 백엔드가 입장을 허용하지 않은 회원과 명단 밖은 메인 화면으로 보낸다.
 export function MemberGuard({ children, office = false }: { children: ReactNode; office?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -30,7 +30,7 @@ export function MemberGuard({ children, office = false }: { children: ReactNode;
           return;
         }
         if (office && !result.can_enter_office) {
-          router.replace("/lounge");
+          router.replace("/");
           return;
         }
         setProfile(result);
@@ -40,7 +40,7 @@ export function MemberGuard({ children, office = false }: { children: ReactNode;
         if (ignore) return;
         setProfile(null);
         if (error instanceof MemberApiError && error.status === 401) router.replace("/login");
-        else if (error instanceof MemberApiError && error.status === 403) router.replace("/login?member_error=not_member");
+        else if (error instanceof MemberApiError && error.status === 403) router.replace(office ? "/" : "/login?member_error=not_member");
         else setFailed(error instanceof Error ? error.message : "로그인을 확인하지 못했습니다.");
       });
     return () => {
