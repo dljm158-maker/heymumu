@@ -23,8 +23,6 @@ const RECENT_CONTENTS = [
   { title: "Design Systems at Scale", date: "2025-04-29", status: "Review" },
 ];
 
-const SECTIONS = ["Dashboard", "AI Agent", "Content", "Social Links", "Settings"];
-
 // 관리자 화면은 각진 1px 테두리를 쓴다.
 const frameClass = "border border-[#333] dark:border-[#6a6e86]";
 const darkButtonClass =
@@ -34,7 +32,7 @@ const cellClass =
 
 export function AdminDashboard() {
   const { logOut, failed: logoutFailed } = useAdminLogout();
-  // 오피스와 목록이 같은 움직임(화면 연출)과 같은 선택을 보여 준다.
+  // 라운지와 목록이 같은 움직임(화면 연출)과 같은 선택을 보여 준다.
   const { statuses, updateStatus, selected, setSelected } = useRoleOffice();
 
   return (
@@ -62,26 +60,7 @@ export function AdminDashboard() {
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1780px] grid-cols-[minmax(210px,280px)_minmax(0,1fr)] gap-16 max-[900px]:grid-cols-1 max-[900px]:gap-7">
-        <nav
-          aria-label="관리자 메뉴"
-          className="flex flex-col gap-3.5 max-[900px]:grid max-[900px]:grid-cols-[repeat(auto-fit,minmax(130px,1fr))] max-[900px]:gap-2"
-        >
-          {SECTIONS.map((section, index) => (
-            <div
-              aria-current={index === 0 ? "page" : undefined}
-              className={cn(
-                "flex min-h-[60px] items-center px-3.5 text-[18px] font-[650] max-[900px]:min-h-12 max-[900px]:px-2.5 max-[900px]:text-[15px]",
-                frameClass,
-                index === 0 && "bg-[#111] text-white dark:bg-[#e6e7ee] dark:text-[#15161f]",
-              )}
-              key={section}
-            >
-              {section}
-            </div>
-          ))}
-        </nav>
-
+      <div className="mx-auto max-w-[1480px]">
         <section aria-labelledby="admin-title">
           <div className="mb-[42px] max-[600px]:mb-7">
             <h2 className="text-[38px] font-bold max-[600px]:text-[32px]" id="admin-title">
@@ -95,7 +74,7 @@ export function AdminDashboard() {
           <section aria-labelledby="agent-office-title" className={cn("mb-10 max-[600px]:mb-7", frameClass)}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333] px-5 py-3 dark:border-[#6a6e86]">
               <h3 className="text-[20px] font-bold" id="agent-office-title">
-                AI Office
+                라운지
               </h3>
               <p className="text-[13px] text-[#6b7280] dark:text-[#a3a7ba]">
                 화면 연출 · 역할 캐릭터를 누르고 “사무실로 이동”을 눌러 주세요
